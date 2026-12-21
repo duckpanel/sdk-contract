@@ -1,0 +1,49 @@
+{
+  "_url": "/v1/batch?key=test",
+  "batch_id": "21f601ef-bce9-4643-a819-9aa7045cfe6c",
+  "sdk": {
+    "name": "web",
+    "version": "1.0.0"
+  },
+  "events": [
+    {
+      "event": "$set",
+      "time": 1773100800000,
+      "distinct_id": "user-1",
+      "props": {
+        "$platform": "web",
+        "$os": "linux",
+        "$session_id": "session-1",
+        "$set": {
+          "points": 1
+        }
+      }
+    },
+    {
+      "event": "$set_once",
+      "time": 1773100800000,
+      "distinct_id": "user-1",
+      "props": {
+        "$platform": "web",
+        "$os": "linux",
+        "$session_id": "session-1",
+        "$set_once": {
+          "points": 1
+        }
+      }
+    },
+    {
+      "event": "$add",
+      "time": 1773100800000,
+      "distinct_id": "user-1",
+      "props": {
+        "$platform": "web",
+        "$os": "linux",
+        "$session_id": "session-1",
+        "$add": {
+          "points": 1
+        }
+      }
+    }
+  ]
+}

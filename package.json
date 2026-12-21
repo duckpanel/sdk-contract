@@ -1,0 +1,26 @@
+{
+  "name": "@duckpanel/sdk-conformance",
+  "version": "1.2.0",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "sdk-conformance": "dist/cli.js"
+  },
+  "scripts": {
+    "build": "tsc && chmod +x dist/cli.js",
+    "test": "vitest run",
+    "dev": "tsx src/cli.ts",
+    "prepare": "npm run build"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.5",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  },
+  "files": [
+    "dist",
+    "SPEC.md",
+    "fixtures"
+  ]
+}

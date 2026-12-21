@@ -1,0 +1,22 @@
+import { execFile } from 'node:child_process'
+import { promisify } from 'node:util'
+import { expect, test } from 'vitest'
+
+const deviceOnly = /\bC-(API-1|AUTO-\d+|ID-[134]|OPT-\d+|RETRY-4|TTL-7|ERR-[56]|PLAT-(1|[5-9]|1[1-3]))\b/
+
+test.concurrent.each(['signals', 'per_request'])('reference server with %s', async mode => {
+  const { stdout } = await promisify(execFile)(process.execPath,
+    ['dist/cli.js', '--adapter', 'node test/reference-server/adapter.mjs'],
+    { env: { ...process.env, REFERENCE_MODE: mode }, timeout: 150_000 }).catch(error => {
+      throw new Error(error.stdout || error.message, { cause: error })
+    })
+  expect(stdout).not.toMatch(/^FAIL /m)
+  expect(stdout).not.toMatch(deviceOnly)
+  for (const id of [1, 2, 3]) expect(stdout).toContain(`PASS C-END-${id}\n`)
+  expect(stdout.match(/^SKIP .+$/gm) ?? []).toEqual(
+    mode === 'signals' ? ['SKIP C-SRV-8 missing capability per_request'] : [])
+  for (let i = 1; i <= 10; i++) {
+    if (i === 8 && mode === 'signals') continue
+    expect(stdout).toContain(`PASS C-SRV-${i}\n`)
+  }
+}, 160_000)

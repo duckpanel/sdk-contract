@@ -1,0 +1,97 @@
+import { spawnSync } from 'node:child_process'
+import { readdirSync, readFileSync } from 'node:fs'
+import { expect, test } from 'vitest'
+import { scenarios } from '../src/scenarios/index.js'
+
+test('scenarios cite existing rules and cover every non-native MUST', () => {
+  const spec = readFileSync('SPEC.md', 'utf8')
+  const rules = new Map([...spec.matchAll(/^\| (C-[A-Z]+-\d+) \| (MUST|SHOULD|MAY) \|/gm)]
+    .map(([, id, level]) => [id, level] as const))
+  expect(rules.size).toBe(69)
+  const cited = new Set<string>()
+  for (const scenario of scenarios) {
+    expect(scenario.rules.length).toBeGreaterThan(0)
+    for (const rule of scenario.rules) {
+      expect(rules.has(rule), scenario.id + ' ' + rule).toBe(true)
+      if ((scenario.profiles ?? ['device']).includes('device')) cited.add(rule)
+    }
+  }
+  const native = spec.match(/^Native-only tests cover ([^.]+)\./m)?.[1].split(', ') ?? []
+  expect([...rules].filter(([id, level]) =>
+    level === 'MUST' && !id.startsWith('C-SRV-') && !cited.has(id) && !native.includes(id))).toEqual([])
+})
+
+test('built CLI runs scenarios and returns failures', () => {
+  const result = spawnSync(process.execPath, ['dist/cli.js', '--adapter', 'false'], { encoding: 'utf8' })
+  expect(result.stdout).toMatch(/FAIL C-API-1 /)
+  expect(result.stdout).toMatch(/FAIL C-TTL-3 /)
+  expect(result.status).toBe(1)
+})
+
+test('fixed conversions send the eight raw cases and reject a capped answer', async () => {
+  const cases = JSON.parse(readFileSync('fixtures/ttl-cases.json', 'utf8'))
+  const scenario = scenarios.find(s => s.rules.includes('C-TTL-3'))!
+  const calls: unknown[] = []
+  const adapter = {
+    async send(cmd: string, args: unknown) {
+      calls.push([cmd, args])
+      return cases[calls.length - 1].event_days ?? cases[calls.length - 1].days
+    },
+  }
+  await expect(scenario.run({ adapter, server: { requests: () => [] } } as Parameters<typeof scenario.run>[0])).rejects.toThrow(/120/)
+  expect(calls).toEqual(cases.map(({ ttl, time_ms }: { ttl: object, time_ms: number }) =>
+    ['ttl_days', { ttl, time_ms }]))
+})
+
+test('server scenarios cover server and shared rules only', () => {
+  const expected = new Set<string>()
+  for (const [family, ids] of Object.entries({
+    END: [1, 2, 3], API: [2, 3, 4, 5], WIRE: [1, 2, 3, 4], BATCH: [1, 2, 3, 4], RETRY: [1, 2, 3],
+    ID: [2], TTL: [1, 2, 3, 4, 5, 6], ERR: [1, 2, 3, 4], PLAT: [2, 3, 4, 10, 14],
+  })) for (const id of ids) expected.add(`C-${family}-${id}`)
+  const cited = new Set(scenarios.filter(s => s.profiles?.includes('server')).flatMap(s => s.rules))
+  const rules = readFileSync('SPEC.md', 'utf8').matchAll(/^\| (C-[A-Z]+-\d+) \| (MUST|SHOULD|MAY) /gm)
+  for (const [, rule, level] of rules) {
+    if (rule.startsWith('C-SRV-')) expected.add(rule)
+    if (expected.has(rule) && level === 'MUST') expect(cited.has(rule), rule).toBe(true)
+  }
+  expect([...cited].filter(rule => !expected.has(rule))).toEqual([])
+})
+
+test('C-SRV-4 fails when the adapter writes to its state directory', async () => {
+  const { run } = await import('../src/runner.js')
+  const script = `
+    const reply = value => console.log(JSON.stringify(value))
+    reply({hello:{sdk:"test", version:"1", contract:"1.1", capabilities:["server"], skips:{}}})
+    require("node:readline").createInterface({input:process.stdin}).on("line", async line => {
+      const {id, cmd} = JSON.parse(line)
+      if (cmd === "track") {
+        require("node:fs").writeFileSync(process.env.DUCKPANEL_CONFORMANCE_STATE_DIR + "/queue", "offline")
+        await fetch(process.env.DUCKPANEL_CONFORMANCE_ENDPOINT, {
+          method:"POST", body:JSON.stringify({events:[{}]})
+        }).catch(() => {})
+      }
+      reply({id, ok:true, value:null})
+    })
+  `
+  const lines: string[] = []
+  const disk = scenarios.filter(s => s.id === 'memory only')
+  expect(await run(`node -e '${script}'`, disk, line => lines.push(line))).toBe(1)
+  expect(lines[0]).toMatch(/FAIL C-SRV-4 .*queue/)
+})
+
+test('the hosted endpoint appears only as an expected resolution', () => {
+  for (const file of readdirSync('src/scenarios')) {
+    const source = readFileSync('src/scenarios/' + file, 'utf8')
+    expect(source.replace("assert.equal(await endpoint(value), 'https://ingest.duckpanel.io')", ''), file)
+      .not.toMatch(/ingest\.duckpanel\.io/i)
+  }
+})
+
+test('C-END-3 fails a reference adapter that falls back on invalid input', async () => {
+  const { run } = await import('../src/runner.js')
+  const lines: string[] = []
+  const resolution = scenarios.filter(s => s.id === 'invalid endpoint resolution')
+  await run('node test/reference-server/adapter.mjs --fallback', resolution, line => lines.push(line))
+  expect(lines[0]).toMatch(/^FAIL C-END-3 .*ingest\.duckpanel\.io/)
+})

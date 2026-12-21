@@ -1,0 +1,21 @@
+{
+  "_url": "/v1/batch?key=test",
+  "batch_id": "7a559543-603b-4a4e-b29e-e2d44f281d7f",
+  "sdk": {
+    "name": "web",
+    "version": "1.0.0",
+    "dropped": 2
+  },
+  "events": [
+    {
+      "event": "open",
+      "time": 1773100800000,
+      "distinct_id": "user-1",
+      "props": {
+        "$platform": "web",
+        "$os": "linux",
+        "$session_id": "session-1"
+      }
+    }
+  ]
+}

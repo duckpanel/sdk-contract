@@ -1,0 +1,86 @@
+type Fields = Record<string, unknown>
+function object(value: unknown): value is Fields {
+  return !!value && typeof value === 'object' && !Array.isArray(value)
+}
+
+function bytes(value: unknown) {
+  return Buffer.byteLength(JSON.stringify(value))
+}
+
+function tooDeep(value: unknown, remaining = 3): boolean {
+  return value !== null && typeof value === 'object' &&
+    (!remaining || Object.values(value).some(child => tooDeep(child, remaining - 1)))
+}
+
+function property(name: string, value: unknown, report: boolean): string | undefined {
+  if (report) {
+    switch (name) {
+      case '$context':
+        return object(value) ? undefined : 'expected an object'
+      case '$error_message':
+        return typeof value === 'string' && Buffer.byteLength(value) <= 8192 ? undefined : 'expected text within 8192 bytes'
+      case '$frames':
+        if (!Array.isArray(value) || value.length > 100) return 'expected up to 100 frames'
+        if (value.some(frame => !object(frame) || Object.values(frame).some(field =>
+          typeof field === 'string' && Buffer.byteLength(field) > 1024))) return 'invalid frame or field over 1024 bytes'
+        return
+      case '$trail':
+        if (!Array.isArray(value) || value.length > 100) return 'expected up to 100 crumbs'
+        if (value.some(crumb => !object(crumb) || bytes(crumb) > 2048 ||
+          !['event', 'screen', 'log', 'network', 'custom'].some(kind => kind === crumb.kind)))
+          return 'invalid crumb or size over 2048 bytes'
+        return
+    }
+  }
+  if (tooDeep(value)) return 'depth exceeds 3'
+  if (bytes(value) > 8192) return 'exceeds 8192 bytes'
+}
+
+export function validateBatch(body: unknown, url: string): string[] {
+  const reasons: string[] = []
+  const target = URL.parse(url, 'http://127.0.0.1')
+  if (!target?.searchParams.get('key')) reasons.push('missing key in URL query')
+  if (!object(body)) return [...reasons, 'expected batch object']
+  try {
+    JSON.stringify(body, (_, value) => {
+      if (['undefined', 'function', 'symbol'].includes(typeof value) ||
+          (typeof value === 'number' && !Number.isFinite(value))) throw new TypeError()
+      return value
+    })
+  } catch {
+    return [...reasons, 'invalid JSON']
+  }
+  if ('key' in body) reasons.push('key in body')
+  if (typeof body.batch_id !== 'string' ||
+      !/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(body.batch_id)) reasons.push('expected UUID batch_id')
+  const { sdk, events } = body
+  if (object(sdk) && 'key' in sdk) reasons.push('key in body sdk')
+  if (!object(sdk) || typeof sdk.name !== 'string' || typeof sdk.version !== 'string')
+    reasons.push('expected sdk with string name and version')
+  if (object(sdk) && 'dropped' in sdk &&
+      (typeof sdk.dropped !== 'number' || !Number.isInteger(sdk.dropped) || sdk.dropped < 0))
+    reasons.push('invalid sdk.dropped')
+  if (!Array.isArray(events) || !events.length || events.length > 500)
+    return [...reasons, 'expected 1–500 events']
+
+  events.forEach((item, index) => {
+    const fail = (why: string) => { reasons.push(`events[${index}]: ${why}`) }
+    if (!object(item)) return fail('expected event object')
+    const { event, time, distinct_id, ttl_days, props } = item
+    if ('key' in item) fail('key in body event')
+    if (typeof event !== 'string' || !event || [...event].length > 255) fail('invalid event name')
+    if (!Number.isInteger(time)) fail('expected integer time')
+    if (typeof distinct_id !== 'string' || !distinct_id) fail('invalid distinct_id')
+    if ('ttl_days' in item && (typeof ttl_days !== 'number' || !Number.isInteger(ttl_days) ||
+        ttl_days < 1 || ttl_days > 3650)) fail('ttl_days range is 1–3650 whole days')
+    if (!object(props)) return fail('expected props object')
+    if ('ttl_days' in props) fail('ttl_days inside props')
+    if (Object.keys(props).length > 255) fail('more than 255 props')
+    if (event === '$error' && bytes(props) > 65536) fail('report exceeds 64 KiB')
+    for (const [name, value] of Object.entries(props)) {
+      const why = property(name, value, event === '$error')
+      if (why) fail(`${name}: ${why}`)
+    }
+  })
+  return reasons
+}

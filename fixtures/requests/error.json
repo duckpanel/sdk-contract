@@ -1,0 +1,27 @@
+{
+  "_url": "/v1/batch?key=test",
+  "batch_id": "4f395fa3-4754-421b-9b85-8e433ef140fa",
+  "sdk": {
+    "name": "web",
+    "version": "1.0.0"
+  },
+  "events": [
+    {
+      "event": "$error",
+      "time": 1773100800000,
+      "distinct_id": "user-1",
+      "props": {
+        "$platform": "web",
+        "$os": "linux",
+        "$session_id": "session-1",
+        "$error_type": "Error",
+        "$error_message": "Load failed",
+        "$frames": [],
+        "$trail": [],
+        "$handled": true,
+        "$fatal": false,
+        "$environment": "production"
+      }
+    }
+  ]
+}

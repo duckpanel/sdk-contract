@@ -1,0 +1,183 @@
+# Duckpanel SDK contract 1.2
+
+MUST marks required behaviour, SHOULD a recommendation and MAY an option.
+R numbers refer to the SDK consistency inventory. “Agreed” denotes shared behaviour.
+The [requests](fixtures/requests) store the request target in `_url` outside the transmitted body.
+
+*Rules apply to device clients unless marked
+server. A server client meets the server rules and the shared rules listed in
+[Server clients](#server-clients).*
+
+## API
+
+| ID | Level | Behaviour | Source |
+|---|---|---|---|
+| C-API-1 | MUST | State the supported contract version. Provide `init(project_key, options)`, where `options.endpoint` is optional. Where an API takes the endpoint by position, that argument may be omitted or empty. Provide track, identify, set_user_properties, set_once, increment, register, flush, reset, opt_out, opt_in, an opt-out query and capture_error where supported. Use idiomatic names, including hasOptedOut or is_opted_out. | R19, SDK design §2 |
+| C-API-2 | MUST | Ignore a second init on the same client with a warning. Keep the first settings. | R20 |
+| C-API-3 | MUST | Ignore calls before init without throwing. | R21 |
+| C-API-4 | SHOULD | Warn on calls before init. | R21 |
+| C-API-5 | MUST | Flush starts sending all pending work. | R22 |
+
+## Events and transport
+
+| ID | Level | Behaviour | Source |
+|---|---|---|---|
+| C-WIRE-1 | MUST | POST JSON to `/v1/batch?key=…`. Put the project key only in the query. Content-Type text/plain is accepted. The server detects gzip from the bytes without requiring Content-Encoding. Send a UUID batch_id, sdk with string name and version and optional nonnegative integer dropped, and an events array of 1–500 items. | R17, R3, v1 §8 |
+| C-WIRE-2 | MUST | Each event carries event (string), time (device clock in integer Unix milliseconds), distinct_id (nonempty string), props (object) and optionally ttl_days. Send valid JSON only, never non-finite numeric literals. | agreed, R37 |
+| C-WIRE-3 | MUST | Before queueing, track rejects any server-invalid event with a warning and keeps sending the rest. Names contain 1–255 Unicode characters. Allow up to 255 properties, each value up to 8192 serialized UTF-8 bytes and depth 3. Scalars have depth zero and each array or object adds one. | R1, R2 |
+| C-WIRE-4 | MUST | Reject track("$error") with a warning. Only error capture creates this event. | R12 |
+
+### Endpoint
+
+| ID | Level | Behaviour | Source |
+|---|---|---|---|
+| C-END-1 | MUST | Treat a missing, null, empty or whitespace-only endpoint as unset and use `https://ingest.duckpanel.io`. Export that value as a public constant. Never read the endpoint from the environment implicitly. | contract 1.2 |
+| C-END-2 | MUST | Accept an explicit endpoint only as an absolute `http` or `https` URL without a query or fragment. Remove trailing slashes and keep any path. Send to `<endpoint>/v1/batch?key=…` and source maps to `<endpoint>/v1/sourcemaps`. | contract 1.2 |
+| C-END-3 | MUST | For any other value, warn with the exact text `duckpanel: invalid endpoint; expected an http(s) base URL without query or fragment` and leave the client uninitialised. A later init with a valid endpoint initialises it. Never fall back to the default. | contract 1.2 |
+
+## Delivery
+
+| ID | Level | Behaviour | Source |
+|---|---|---|---|
+| C-BATCH-1 | MUST | Send when flush_at events accumulate or flush_interval elapses, whichever comes first. No event waits beyond the interval except for minor timer scheduling tolerance or blocked delivery. | v1 §8, R33 |
+| C-BATCH-2 | MUST | Default flush_at to 50 (1–500), flush_interval to 10 s (1 s–10 min), max_queued_events to 10,000 (100–100,000). Clamp out-of-range settings with a warning. | R3, R4 |
+| C-BATCH-3 | MUST | Persist unsent work offline. At the event cap evict oldest built batches first, then oldest queued events. Count every evicted event. | agreed |
+| C-BATCH-4 | MUST | Attach accumulated drops as sdk.dropped to the next batch built and reset the count at build time. Report each drop in at most one batch. | R6, R7 |
+| C-RETRY-1 | MUST | Complete on 2xx. Retry 429, 5xx and network failures indefinitely with delay min(300 s, 1 s × 2^attempts) and ±20% jitter. Drop on any other status. | agreed |
+| C-RETRY-2 | MUST | Keep one request in flight. Freeze the body at build time and retry byte for byte with the same batch_id. | agreed |
+| C-RETRY-3 | MUST | Time out requests (default 30 s) and retry timed-out batches. The conformance scenario allows 40 s (default plus 10 s). | R5 |
+| C-RETRY-4 | MUST | Make all saved batches due immediately on restart, subject to opt-out. | R16 |
+
+## Properties and identity
+
+| ID | Level | Behaviour | Source |
+|---|---|---|---|
+| C-AUTO-1 | MUST | Set $platform to the lower-case build target web, ios, android, windows, macos or linux, otherwise the lower-case engine name. Browser pages always use web. | R8 |
+| C-AUTO-2 | MUST | Use the same lower-case names for $os, separating $os_version. Format available $locale as BCP 47 with hyphens, e.g. en-US. | R9, R10 |
+| C-AUTO-3 | MUST | Merge registered super properties into every event, then automatic properties, then $session_id, then caller properties. Later values win. Apply the error budget below. | agreed |
+| C-ID-1 | MUST | Create and persist a random UUIDv4 anonymous ID on first use. On identify switch to the user ID and send $identify with $anon_distinct_id linking the original ID. Ignore a repeated ID and warn on an empty ID. | agreed |
+| C-ID-2 | MUST | Send set, set-once and increment as $set, $set_once and $add respectively, nesting the values under the matching property name. Increment defaults to one. | agreed, R28 |
+| C-ID-3 | MUST | On reset create a fresh anonymous ID and session, clear super properties and all error trails and retain queued work. | R13, agreed |
+| C-ID-4 | MUST | Start a fresh session on each launch and after more than 30 idle minutes. Keep the session at exactly 30 minutes. Never persist session state across launches. | R38 |
+
+## Device opt-out
+
+| ID | Level | Behaviour | Source |
+|---|---|---|---|
+| C-OPT-1 | MUST | Save explicit in and out choices across restarts. Only when never chosen use opt_out_by_default (default false). Query returns the effective state. On an opted-out start wipe saved work before any startup send. | 10b |
+| C-OPT-2 | MUST | On opt_out immediately clear queue, outbox, drop count, pending reports and all breadcrumb trails in memory and storage. Never request server deletion. | 10b |
+| C-OPT-3 | MUST | While out silently ignore track, identify, register, user updates, internal events and all errors before hooks or rate limiting. Keep reset and local ID access working. | 10b |
+| C-OPT-4 | MUST | Stop all sends including timers, flush and beacons. An already started request may finish but cannot retry. Recheck pending work before each send even across rapid out/in transitions. | 10b |
+| C-OPT-5 | MUST | On opt_in keep the current ID, clear trails again and restore no discarded work. React Native re-registers device properties. | 10b |
+
+## Lifetime
+
+| ID | Level | Behaviour | Source |
+|---|---|---|---|
+| C-TTL-1 | MUST | Omit ttl_days without a lifetime. Otherwise send an integer 1–3650 beside event, time, distinct_id and props, never inside props. Expiry is event time plus that many days, independent of project retention and only able to shorten it. | SDK design §2 |
+| C-TTL-2 | MUST | Accept only a ttl object in init options or track's third argument with one or more of months, weeks, days. Allow mixtures of nonnegative whole numbers and no shorthand. | SDK design §2 |
+| C-TTL-3 | MUST | From the event's UTC date add calendar months in one step, clamping to the last day of the target month. Add weeks × 7 and days. Return the whole-day difference, including all eight cases below. | SDK design §2 |
+| C-TTL-4 | MUST | Validate totals against now at init and per call. For wrong types, unknown keys, empty objects, fractions, negatives, NaN or totals outside 1–3650 warn once with the exact text below. Ignore the invalid lifetime, never throw or discard the event. Without a valid default send it without a lifetime. | SDK design §2 |
+| C-TTL-5 | MUST | Recompute the accepted init lifetime for every event from its own time, capped at 3650 days. Use the shorter of init and valid per-call lifetimes. | SDK design §2 |
+| C-TTL-6 | MUST | Use only the init lifetime for every event beginning with $, including $identify and $error. Ignore per-call ttl on these events. | SDK design §2 |
+| C-TTL-7 | MUST | Preserve queued ttl_days across reload and restart. | SDK design §2 |
+
+```text
+duckpanel: ttl must be { months, weeks, days } in whole numbers, adding up to 1 to 3650 days; ignored
+```
+
+[Fixed conversions](fixtures/ttl-cases.json) use UTC midnight. The last column gives the raw result before validation.
+
+| Date | Months | Weeks | Days | Total days |
+|---|---:|---:|---:|---:|
+| 2026-01-15 | 1 | 0 | 0 | 31 |
+| 2026-02-15 | 1 | 0 | 0 | 28 |
+| 2026-01-31 | 1 | 0 | 0 | 28 |
+| 2028-01-31 | 1 | 0 | 0 | 29 |
+| 2027-06-01 | 12 | 0 | 0 | 366 |
+| 2026-11-30 | 14 | 0 | 0 | 426 |
+| 2026-03-10 | 2 | 1 | 2 | 70 |
+| 2026-03-10 | 120 | 0 | 0 | 3653 (refused at init, capped to 3650 on event conversion) |
+
+## Error capture
+
+| ID | Level | Behaviour | Source |
+|---|---|---|---|
+| C-ERR-1 | MUST | Support capture_errors, environment, before_send and release. Let before_send edit or discard a report before rate limiting. | R25, observability §7 |
+| C-ERR-2 | MUST | Send $error with $error_type, $error_message, $handled, $fatal, $frames, $trail, $environment and automatic properties. Include available release, debug and update IDs. Frames describe function, file, line, column and in_app. | observability §7 |
+| C-ERR-3 | MUST | Limit serialized report props including super properties to 64 KiB. Omit super properties if needed. In place of normal value limits allow an object $context within this budget, $error_message up to 8 KiB of text, 100 frames with 1 KiB text fields and 100 crumbs of 2 KiB each. Truncate as valid UTF-8 within every cap. | R14, R15, agreed |
+| C-ERR-4 | MUST | Send at most five reports per sliding 60 seconds per type, message and top in-app frame, tracking up to 1,000 keys. Count suppressed repeats in $repeats on the next report. | agreed, observability §7 |
+| C-ERR-5 | MUST | Record tracked events in the trail. Crumbs carry time, kind (event, screen, log, network or custom), message and small data. Exclude network bodies, headers and query strings. Keep console capture off by default. | observability §7 |
+| C-ERR-6 | MUST | With sync_storage persist captured errors before returning. Otherwise recover pending fatal reports on next launch where possible. | R31, observability §7 |
+
+## Server clients
+
+| ID | Level | Behaviour | Source |
+|---|---|---|---|
+| C-SRV-1 | MUST | Provide a server client as a separate type beside any device client, never as an init option. Its adapter declares capability `server`. Ship it in the same package as the device client where the family has one. | contract 1.1 |
+| C-SRV-2 | MUST | Provide init(project_key, options), track(distinct_id, event, props, options), set_user_properties, set_once and increment (each taking distinct_id first), capture_error(error, options with optional distinct_id and context), flush and shutdown. Use idiomatic names. Do not provide identify, reset, register, opt_out or opt_in. | contract 1.1 |
+| C-SRV-3 | MUST | Require distinct_id on every call. Warn and drop a call whose distinct_id is missing, empty or not a string. Never throw. Never generate, store or reuse an ID between calls. | contract 1.1 |
+| C-SRV-4 | MUST | Keep all state in memory. Never write events, IDs or settings to disk, except the per-request spool in C-SRV-8. At max_queued_events evict the oldest work and count it as C-BATCH-3 and C-BATCH-4 describe. | contract 1.1 |
+| C-SRV-5 | MUST | Set $platform to `server`, $runtime to the lower-case runtime name and $runtime_version where available. Never send $session_id, $os, $locale, $screen or device metadata. Merge init `default_props`, then automatic properties, then context properties, then caller properties. Later values win. | contract 1.1 |
+| C-SRV-6 | MAY | `context` binds a distinct_id and properties to a scoped handle for one request. Events from the handle use its ID unless the call supplies one. Concurrent handles never share IDs or properties. | contract 1.1 |
+| C-SRV-7 | MUST | shutdown flushes all pending work, stops timers and waits up to shutdown_timeout_ms (default 5 s, 0–60 s, clamped with a warning) for delivery. It then warns with the number of undelivered events. Ignore calls after shutdown with a warning. With `signals`, also flush on the runtime's termination signals and normal exit, then keep the process's default exit behaviour. | contract 1.1 |
+| C-SRV-8 | MUST | With `per_request`, send pending work at the end of each request without delaying the response: on Workers via `ctx.waitUntil`, in PHP after the response has been sent. Work still unsent stays queued, in memory or in a locked spool file where memory does not outlive the request, and is sent at a later request's end once its retry delay has passed. | contract 1.1 |
+| C-SRV-9 | MUST | Apply C-ERR-1 to C-ERR-4 to captured errors. Send $trail as an empty array. Default environment to production unless set. Keep automatic error hooks off unless `capture_errors` is true. When on, chain existing handlers and keep the runtime's crash behaviour. | contract 1.1 |
+| C-SRV-10 | MAY | track accepts an explicit time in Unix milliseconds in its options for imports. Without it use the server clock. | contract 1.1 |
+
+**Shared rules a server client must also meet, unchanged:** C-API-2, C-API-3, C-API-4,
+C-API-5; all C-WIRE; C-END-1 to C-END-3; C-BATCH-1, C-BATCH-2, C-BATCH-4 and C-BATCH-3 for the in-memory
+queue; C-RETRY-1, C-RETRY-2, C-RETRY-3; C-ID-2 (with the call's distinct_id);
+C-TTL-1 to C-TTL-6; C-ERR-1 to C-ERR-4; C-PLAT-2, C-PLAT-3, C-PLAT-4, C-PLAT-10, C-PLAT-14.
+
+**Not applicable to server clients:** C-API-1 (replaced by C-SRV-2), C-AUTO-1 and
+C-AUTO-2 (replaced by C-SRV-5), C-AUTO-3 (replaced by C-SRV-5's merge order), C-ID-1,
+C-ID-3, C-ID-4, all C-OPT, C-RETRY-4, C-TTL-7, C-ERR-5, C-ERR-6, C-PLAT-1, C-PLAT-5 to
+C-PLAT-9, C-PLAT-11 to C-PLAT-13.
+
+## Capabilities
+
+The capability column lists the names used in adapter hello. PLATFORM differences are limited to the reasons below. Native tests cover shell notifications, automatic error hooks and device storage when a headless runner lacks those facilities.
+
+| ID | Level | Capability and behaviour | Source |
+|---|---|---|---|
+| C-PLAT-1 | MAY | `device_info` supplies optional properties according to exposed APIs. Fixed names are $app_version, $browser, $screen (width x height without spaces), $device_model, $release, $update_id and $debug_id. Browser and phone metadata differ. | R11 |
+| C-PLAT-2 | MAY | `await_flush` allows waiting for the send attempt on async clients. A single-request engine can return immediately. | R22 |
+| C-PLAT-3 | MAY | `instances` allows separate clients in runtimes with independent client objects. Godot uses one autoload. | R23 |
+| C-PLAT-4 | MAY | `exceptions` accepts thrown values and optional context. GDScript lacks exception objects and accepts a message and context with type Error. | R24 |
+| C-PLAT-5 | SHOULD | `app_version` reads the project or package version when available and no explicit app version was supplied. A browser page lacks package metadata. | R26 |
+| C-PLAT-6 | MUST | `storage` persists state using the platform stores below. Blocked browser storage permits memory fallback for that page load. | R29 |
+| C-PLAT-7 | MUST | `storage` preserves queued work through normal close and background. Hard kills may lose at most the stated save window. | R30 |
+| C-PLAT-8 | MUST | `lifecycle` flushes and saves on close and background notifications as listed below. Shell callbacks need native tests. | R32 |
+| C-PLAT-9 | MUST | `beacon` on web targets sends on visibilitychange to hidden and on pagehide. Skip bodies above 60 KiB. Native apps have no page lifecycle. | R18 |
+| C-PLAT-10 | MUST | `gzip` compresses regular requests where supported. Use plain JSON without a compressor and for browser beacons, which lack custom encoding headers. | R34 |
+| C-PLAT-11 | MUST | `auto_errors` captures available uncaught errors when enabled. Use the platform sources below. Runtime hooks vary by engine version. | R35 |
+| C-PLAT-12 | MAY | `console` enables explicit opt-in capture of console warnings and errors where a console hook exists. | R25, R35 |
+| C-PLAT-13 | MUST | `dev_environment` defaults to development on local browser pages or in the engine editor. Production builds outside development default to production. Detection depends on runtime signals. | R36 |
+| C-PLAT-14 | MUST | Declare each skip by rule ID and reason. Skip only for a documented platform limitation below or a missing applicable capability above, including sync_storage for C-ERR-6 when synchronous writes are unavailable. | SDK design §3 |
+
+Native-only tests cover C-PLAT-11. The adapter can request manual capture only.
+
+| Capability | Meaning |
+|---|---|
+| `server` | The adapter drives a server client. The suite runs the server scenarios and omits the not-applicable rules from the report. |
+| `per_request` | The runtime may freeze or end work after a response (Workers, PHP). C-SRV-8 applies. |
+| `signals` | A long-lived process with termination signals (Node, Deno, Bun, Python, Go, Ruby, Elixir, Rust). C-SRV-7's signal clause applies. |
+| `context` | C-SRV-6 is implemented. |
+
+## Per-platform behaviour
+
+| Target | Background and storage | Capture and skip reasons |
+|---|---|---|
+| Browser | Hidden tab and page hide. IndexedDB or localStorage, saved per event with no batching window. Blocked storage loses persistence including consent on reload. Already open tabs can retain their choice until reload. | Errors, unhandled rejections, route changes and failed fetches (method, query-free URL and status). Compression needs CompressionStream. Asynchronous stores may lack sync_storage. |
+| Godot desktop and mobile | Window close, pause and focus loss. Files under `user://duckpanel`, up to 1 s loss on hard kill. Legacy opted_out true means out, false means never chosen without an explicit choice. | Scene changes and script errors via Logger on 4.5+. On 4.3–4.4 warn once and support manual capture only. No browser, console or network hooks. Release backtraces depend on export settings. |
+| Godot web export | Godot notifications plus both browser beacon triggers. Browser-backed `user://`, same 1 s window when available. | Same engine limits. Browser storage restrictions also apply. |
+| React Native | App background and close where signalled. Device SQLite storage. | Chain the global JS handler and capture unhandled rejections. No page lifecycle. Device tests exercise fatal persistence. |
+| Native mobile and Unity cores | App background, pause and close where signalled. Persistent app storage. | Headless cores lack activity, app or player-loop callbacks. Native tests cover C-PLAT-8 and platform capture hooks. |
+| Node, Bun | Flush on `beforeExit`, SIGTERM and SIGINT. A SIGTERM or SIGINT listener exits afterwards with the default signal status if it was the only listener. Memory only. | `capture_errors` chains `uncaughtException` and `unhandledRejection` and keeps the default crash. |
+| Deno | Flush on `unload` and SIGTERM/SIGINT via `Deno.addSignalListener` where permitted. Memory only. | As Node, via `error` and `unhandledrejection` events. |
+| Cloudflare Workers | No process exit. Flush at request end via `waitUntil`. The isolate's memory carries unsent work between requests until evicted. | No global hooks. Manual capture only. |
+| PHP | Send in a shutdown function after `fastcgi_finish_request` or the SAPI equivalent. Spool unsent work to one locked file in the system temp directory, keyed by project. | `capture_errors` chains `set_exception_handler` and fatal errors in the shutdown function. |
+| Python, Go, Ruby, Elixir, Rust | Flush on normal exit (`atexit`, `at_exit`, application stop, `Drop` or an explicit shutdown) and SIGTERM where the runtime allows a handler without replacing the application's. Memory only. | Opt-in hooks per runtime. |
+
+INTERNAL choices include extension points (R27), integer versus floating representation of one (R28) and timer implementation (R33).

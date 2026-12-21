@@ -1,0 +1,14 @@
+import { endpoint } from './endpoint.js'
+import { server } from './server.js'
+import { api } from './api.js'
+import { wire } from './wire.js'
+import { delivery } from './delivery.js'
+import { identity } from './identity.js'
+import { opt } from './opt.js'
+import { ttl } from './ttl.js'
+import { errors } from './errors.js'
+import { platform } from './platform.js'
+
+export const scenarios = [
+  ...api, ...wire, ...endpoint, ...delivery, ...identity, ...opt, ...ttl, ...errors, ...platform, ...server,
+]
