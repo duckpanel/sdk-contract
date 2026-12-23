@@ -36,6 +36,43 @@ function property(name: string, value: unknown, report: boolean): string | undef
   if (bytes(value) > 8192) return 'exceeds 8192 bytes'
 }
 
+const performanceFields: Record<string, string[]> = {
+  $timing: ['$name', '$duration_ms'],
+  $app_start: ['$duration_ms', '$start_kind'],
+  $screen_load: ['$screen_name', '$duration_ms'],
+  $web_vitals: ['$page', '$lcp_ms', '$inp_ms', '$fcp_ms', '$ttfb_ms', '$cls_milli'],
+  $hang: ['$duration_ms', '$screen_name'],
+  $frame_stats: ['$scene', '$buckets'],
+  $network_stats: ['$endpoint', '$method', '$buckets', '$failed'],
+}
+const automatic = ['$platform', '$os', '$os_version', '$app_version', '$device_model']
+const count = (v: unknown) => typeof v === 'number' && Number.isInteger(v) && v >= 0
+
+function performance(event: string, props: Fields, fail: (why: string) => void) {
+  const fields = performanceFields[event]
+  for (const key of fields) {
+    const optional = event === '$web_vitals' && key !== '$page' || event === '$hang' && key === '$screen_name'
+    if (optional && !(key in props)) continue
+    const value = props[key]
+    if (key === '$buckets') {
+      if (!Array.isArray(value) || value.length !== 16 || !value.every(count))
+        fail(key + ': expected 16 nonnegative integers')
+    } else if (key === '$start_kind') {
+      if (value !== 'cold' && value !== 'warm') fail(key + ': expected cold or warm')
+    } else if (key.endsWith('_ms') || key === '$cls_milli' || key === '$failed') {
+      if (!count(value)) fail(key + ': expected nonnegative integer')
+    } else if (typeof value !== 'string') fail(key + ': expected text')
+  }
+  // C-SRV-11 uses C-SRV-5 automatic properties on server timings.
+  const allowed = event === '$timing' && props.$platform === 'server'
+    ? ['$platform', '$runtime', '$runtime_version']
+    : event.endsWith('_stats') ? automatic : [...automatic, '$session_id']
+  for (const key of Object.keys(props)) {
+    if (fields.includes(key) || allowed.includes(key)) continue
+    if (event !== '$timing' || key.startsWith('$')) fail(key + ': unexpected performance property')
+  }
+}
+
 export function validateBatch(body: unknown, url: string): string[] {
   const reasons: string[] = []
   const target = URL.parse(url, 'http://127.0.0.1')
@@ -76,6 +113,7 @@ export function validateBatch(body: unknown, url: string): string[] {
     if (!object(props)) return fail('expected props object')
     if ('ttl_days' in props) fail('ttl_days inside props')
     if (Object.keys(props).length > 255) fail('more than 255 props')
+    if (typeof event === 'string' && Object.hasOwn(performanceFields, event)) performance(event, props, fail)
     if (event === '$error' && bytes(props) > 65536) fail('report exceeds 64 KiB')
     for (const [name, value] of Object.entries(props)) {
       const why = property(name, value, event === '$error')

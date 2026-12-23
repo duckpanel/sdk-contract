@@ -54,7 +54,7 @@ server. A server client meets the server rules and the shared rules listed in
 |---|---|---|---|
 | C-AUTO-1 | MUST | Set $platform to the lower-case build target web, ios, android, windows, macos or linux, otherwise the lower-case engine name. Browser pages always use web. | R8 |
 | C-AUTO-2 | MUST | Use the same lower-case names for $os, separating $os_version. Format available $locale as BCP 47 with hyphens, e.g. en-US. | R9, R10 |
-| C-AUTO-3 | MUST | Merge registered super properties into every event, then automatic properties, then $session_id, then caller properties. Later values win. Apply the error budget below. | agreed |
+| C-AUTO-3 | MUST | Merge registered super properties into every event, then automatic properties, then $session_id, then caller properties. Later values win. Apply the error budget below. Performance events follow C-PERF-2 instead. | agreed |
 | C-ID-1 | MUST | Create and persist a random UUIDv4 anonymous ID on first use. On identify switch to the user ID and send $identify with $anon_distinct_id linking the original ID. Ignore a repeated ID and warn on an empty ID. | agreed |
 | C-ID-2 | MUST | Send set, set-once and increment as $set, $set_once and $add respectively, nesting the values under the matching property name. Increment defaults to one. | agreed, R28 |
 | C-ID-3 | MUST | On reset create a fresh anonymous ID and session, clear super properties and all error trails and retain queued work. | R13, agreed |
@@ -107,7 +107,7 @@ duckpanel: ttl must be { months, weeks, days } in whole numbers, adding up to 1 
 | C-ERR-2 | MUST | Send $error with $error_type, $error_message, $handled, $fatal, $frames, $trail, $environment and automatic properties. Include available release, debug and update IDs. Frames describe function, file, line, column and in_app. | observability §7 |
 | C-ERR-3 | MUST | Limit serialized report props including super properties to 64 KiB. Omit super properties if needed. In place of normal value limits allow an object $context within this budget, $error_message up to 8 KiB of text, 100 frames with 1 KiB text fields and 100 crumbs of 2 KiB each. Truncate as valid UTF-8 within every cap. | R14, R15, agreed |
 | C-ERR-4 | MUST | Send at most five reports per sliding 60 seconds per type, message and top in-app frame, tracking up to 1,000 keys. Count suppressed repeats in $repeats on the next report. | agreed, observability §7 |
-| C-ERR-5 | MUST | Record tracked events in the trail. Crumbs carry time, kind (event, screen, log, network or custom), message and small data. Exclude network bodies, headers and query strings. Keep console capture off by default. | observability §7 |
+| C-ERR-5 | MUST | Record tracked events in the trail. Crumbs carry time, kind (event, screen, log, network or custom), message and small data. Exclude network bodies, headers and query strings. Keep console capture off by default. From contract 1.3 a screen crumb taken from a route carries the normalised name of C-PERF-5. | observability §7 |
 | C-ERR-6 | MUST | With sync_storage persist captured errors before returning. Otherwise recover pending fatal reports on next launch where possible. | R31, observability §7 |
 
 ## Custom timings
@@ -117,6 +117,35 @@ duckpanel: ttl must be { months, weeks, days } in whole numbers, adding up to 1 
 | C-TIME-1 | MUST | time(name) starts a timer. timeEnd(name, props) stops it and sends `$timing` with `$name`, `$duration_ms` (the elapsed whole milliseconds) and the caller's properties. Names follow C-WIRE-3. | contract 1.3 |
 | C-TIME-2 | MUST | timeEnd for a name that is not running warns and sends nothing. time for a running name restarts it with a warning. At most 100 timers run at once; time for another name warns and starts nothing. | contract 1.3 |
 | C-TIME-3 | MUST | Measure on a monotonic clock that changes to the wall clock cannot move. Drop a timing over 86,400,000 ms (24 hours) with a warning. | contract 1.3 |
+
+## Performance
+
+Performance events are `$timing` and the six automatic events below. Summary events are `$frame_stats` and `$network_stats`. Durations are whole milliseconds, rounded to the nearest. The summary window is 60,000 ms. It is a contract constant: changing it is a new contract version.
+
+| Event | Capability | Sent | Fields | Limits |
+|---|---|---|---|---|
+| `$timing` | — | C-TIME-1, C-SRV-11 | `$name` text, `$duration_ms` integer | over 24 hours dropped |
+| `$app_start` | `app_start` | once per launch when the first frame is drawn, and on each return from the background | `$duration_ms` integer, `$start_kind` `cold` (process started) or `warm` (resumed) | over 60,000 ms dropped |
+| `$screen_load` | `screen_load` | when a screen draws its first frame after screen(name) | `$screen_name` text, `$duration_ms` integer | over 60,000 ms dropped; at most 60 in any 60,000 ms |
+| `$web_vitals` | `web_vitals` | once per page load, when the page is hidden or left | `$page` text (C-PERF-5's route rule), `$lcp_ms`, `$inp_ms`, `$fcp_ms`, `$ttfb_ms` integers, `$cls_milli` integer (layout shift × 1,000, rounded); a value the browser did not give is omitted | one per page load |
+| `$hang` | `hangs` | the main thread did not respond for at least `hang_threshold_ms` (default 500, clamped to at least 250 with a warning), sent when it recovers | `$duration_ms` integer, `$screen_name` text when known | at most one in any 10,000 ms |
+| `$frame_stats` | `frames` | C-PERF-3 | `$scene` text, `$buckets` (frame ladder) | 10 scenes per window |
+| `$network_stats` | `network` | C-PERF-3 | `$endpoint` text, `$method` text, `$buckets` (call ladder), `$failed` integer | 50 endpoint and method pairs per window |
+
+`$buckets` holds 16 nonnegative integers. Entry *i* counts values above bound *i*−1 and at most bound *i*. The last entry counts values above the fifteenth bound.
+
+- Frame ladder (ms): 4, 8, 12, 17, 25, 33, 50, 75, 100, 150, 250, 400, 700, 1000, 2000.
+- Call ladder (ms): 10, 25, 50, 100, 150, 250, 400, 600, 1000, 1500, 2500, 4000, 6000, 10000, 30000.
+
+| ID | Level | Behaviour | Source |
+|---|---|---|---|
+| C-PERF-1 | MUST | Send each event of the table whose capability is declared, with exactly its fields and types, within its limits. Before queueing, drop an invalid performance event or measurement with a warning and keep everything else. | contract 1.3 |
+| C-PERF-2 | MUST | Performance events carry no super properties. Their only automatic properties are $platform, $os, $os_version, $app_version, $device_model and $session_id, each where available. Summary events omit $session_id. Only `$timing` carries caller properties. | contract 1.3 |
+| C-PERF-5 | MUST | screen(name) sets the current screen and adds a `screen` crumb. A name passed to screen is sent as given. A name the SDK takes from a route or path drops its query and fragment and replaces id-like segments as in C-PERF-4. Cut a name over 200 Unicode characters to 200 with a warning. Ignore an empty name with a warning. Send the current screen as $screen_name on `$screen_load`, `$hang` and `$error`. It is also `$scene` for frames, or `unknown` while no screen is set. | contract 1.3 |
+
+**Servers and performance events.** A 1.3 server drops a malformed performance event on its own and keeps the rest of its batch. Any other invalid event still refuses the batch, so C-RETRY-1 is unchanged and SDKs still validate before queueing.
+
+Performance events begin with `$`, so C-TTL-6 applies: only an init lifetime reaches them. The hosted server also removes performance events after 30 days unless the project sets its own rule for the event name. That is server behaviour, not a contract rule, and an SDK does nothing for it. The 30 days and an init lifetime combine as the shorter.
 
 ## Server clients
 

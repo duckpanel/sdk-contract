@@ -4,6 +4,20 @@ import { check, shared } from './helpers.js'
 const uuid = /^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/i
 const platforms = /^(web|ios|android|windows|macos|linux)$/
 
+export const mergeOrder: Parameters<typeof check>[2] = async ({ init, send, track, flush }) => {
+  await init()
+  await send('register', { props: { x: 1, $platform: 'super', $session_id: 'super' } })
+  await track('first')
+  await track('second', { x: 2, $platform: 'caller', $session_id: 'caller' })
+  const [a, b] = await flush(2)
+  assert.equal(a.props.x, 1)
+  for (const key of ['$platform', '$session_id']) {
+    assert.ok(a.props[key] && a.props[key] !== 'super')
+    assert.equal(b.props[key], 'caller')
+  }
+  assert.equal(b.props.x, 2)
+}
+
 export const identity = [
   check('C-AUTO-1', 'build target', async ({ adapter, init, track, flush }) => {
     await init()
@@ -24,19 +38,7 @@ export const identity = [
       assert.equal(Intl.getCanonicalLocales($locale as string).length, 1)
     }
   }),
-  check('C-AUTO-3', 'merge order', async ({ init, send, track, flush }) => {
-    await init()
-    await send('register', { props: { x: 1, $platform: 'super', $session_id: 'super' } })
-    await track('first')
-    await track('second', { x: 2, $platform: 'caller', $session_id: 'caller' })
-    const [a, b] = await flush(2)
-    assert.equal(a.props.x, 1)
-    for (const key of ['$platform', '$session_id']) {
-      assert.ok(a.props[key] && a.props[key] !== 'super')
-      assert.equal(b.props[key], 'caller')
-    }
-    assert.equal(b.props.x, 2)
-  }),
+  check('C-AUTO-3', 'merge order', mergeOrder),
   check('C-ID-1', 'anonymous link', async ({ init, send, track, flush, warnings }) => {
     await init()
     await track('anon')

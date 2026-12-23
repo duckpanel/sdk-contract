@@ -40,3 +40,34 @@ test('requires a query key and limits batches to 500', () => {
     expect.stringContaining('query'), expect.stringContaining('500'),
   ])
 })
+
+test('performance fixture covers all seven events', () => {
+  const { body, url } = request('performance.json')
+  expect(body.events.map((e: { event: string }) => e.event).sort()).toEqual([
+    '$app_start', '$frame_stats', '$hang', '$network_stats', '$screen_load', '$timing', '$web_vitals',
+  ])
+  expect(validateBatch(body, url)).toEqual([])
+})
+
+test.each([
+  ['$app_start', '$duration_ms', 1.5],
+  ['$app_start', '$start_kind', 'hot'],
+  ['$frame_stats', '$buckets', Array(15).fill(0)],
+  ['$network_stats', '$failed', -1],
+  ['$screen_load', '$locale', 'en'],
+  ['$network_stats', '$session_id', 'id'],
+  ['$timing', '$name', undefined],
+] as const)('rejects %s %s', (event, field, value) => {
+  const { body, url } = request('performance.json')
+  const i = body.events.findIndex((e: { event: string }) => e.event === event)
+  if (value === undefined) delete body.events[i].props[field]
+  else body.events[i].props[field] = value
+  expect(validateBatch(body, url)).toEqual([expect.stringContaining(`events[${i}]: ${field}: `)])
+})
+
+test('server timings carry C-SRV-5 runtime properties', () => {
+  const { body, url } = request('performance.json')
+  const timing = body.events.find((e: { event: string }) => e.event === '$timing')
+  Object.assign(timing.props, { $platform: 'server', $runtime: 'node', $runtime_version: '24' })
+  expect(validateBatch(body, url)).toEqual([])
+})

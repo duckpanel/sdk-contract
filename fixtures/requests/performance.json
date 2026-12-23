@@ -1,0 +1,110 @@
+{
+  "_url": "/v1/batch?key=test",
+  "batch_id": "e8ea03f5-6056-4c27-aa5b-5ee865da972f",
+  "sdk": {
+    "name": "web",
+    "version": "1.3.0"
+  },
+  "events": [
+    {
+      "event": "$timing",
+      "time": 1773100800000,
+      "distinct_id": "user-1",
+      "props": {
+        "$name": "checkout",
+        "$duration_ms": 30
+      }
+    },
+    {
+      "event": "$app_start",
+      "time": 1773100800000,
+      "distinct_id": "user-1",
+      "props": {
+        "$duration_ms": 812,
+        "$start_kind": "cold"
+      }
+    },
+    {
+      "event": "$screen_load",
+      "time": 1773100800000,
+      "distinct_id": "user-1",
+      "props": {
+        "$screen_name": "Home",
+        "$duration_ms": 240
+      }
+    },
+    {
+      "event": "$web_vitals",
+      "time": 1773100800000,
+      "distinct_id": "user-1",
+      "props": {
+        "$page": "/p/*",
+        "$lcp_ms": 1200,
+        "$fcp_ms": 800,
+        "$cls_milli": 123
+      }
+    },
+    {
+      "event": "$hang",
+      "time": 1773100800000,
+      "distinct_id": "user-1",
+      "props": {
+        "$duration_ms": 700
+      }
+    },
+    {
+      "event": "$frame_stats",
+      "time": 1773100800000,
+      "distinct_id": "user-1",
+      "props": {
+        "$scene": "Home",
+        "$buckets": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "event": "$network_stats",
+      "time": 1773100800000,
+      "distinct_id": "user-1",
+      "props": {
+        "$endpoint": "example.com/",
+        "$method": "GET",
+        "$failed": 0,
+        "$buckets": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    }
+  ]
+}

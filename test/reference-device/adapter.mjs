@@ -10,6 +10,8 @@ const idFile = join(process.env.DUCKPANEL_CONFORMANCE_STATE_DIR, 'anonymous')
 const queue = []
 const timers = new Map()
 const trail = []
+const loads = []
+let vitals
 let clock = 0
 let registered = {}
 let session = crypto.randomUUID()
@@ -27,8 +29,8 @@ function routeName(path) {
       ? '*' : segment).join('/')
 }
 
-function record(event, props) {
-  queue.push({ event, distinct_id, time: Date.now(), props: { ...props, $platform: 'web', $session_id: session } })
+function record(event, props, caller) {
+  queue.push({ event, distinct_id, time: Date.now(), props: { ...props, $platform: 'web', $session_id: session, ...caller } })
 }
 
 async function flush() {
@@ -37,6 +39,11 @@ async function flush() {
     const response = await fetch(url, { method: 'POST', body, redirect: 'manual' })
     await response.arrayBuffer()
   }
+}
+
+function finishPage() {
+  if (vitals) record('$web_vitals', vitals)
+  vitals = undefined
 }
 
 function command(call) {
@@ -69,10 +76,14 @@ function command(call) {
       queue.length = trail.length = 0
       registered = {}
       timers.clear()
+      loads.length = 0
+      vitals = undefined
       screen = undefined
       return
     case 'background':
     case 'close':
+      finishPage()
+      return flush()
     case 'flush': return flush()
   }
   if (optedOut) return
@@ -82,11 +93,40 @@ function command(call) {
       return
     case 'track':
       if (refused.has(call.event)) return warn('reserved event')
-      record(call.event, { ...registered, ...props })
+      record(call.event, registered, props)
       trail.push({ time: Date.now(), kind: 'event', message: call.event, data: {} })
+      return
+    case 'perf_start':
+    case 'perf_screen': {
+      const { duration_ms, kind } = call
+      if (!Number.isFinite(duration_ms) || duration_ms < 0 || duration_ms > 60000)
+        return warn('invalid duration')
+      const $duration_ms = Math.round(duration_ms)
+      if (cmd === 'perf_start') {
+        if (!['cold', 'warm'].includes(kind)) return warn('invalid start kind')
+        return record('$app_start', { $duration_ms, $start_kind: kind })
+      }
+      while (loads[0] <= clock - 60000) loads.shift()
+      if (!screen || loads.length >= 60) return
+      loads.push(clock)
+      return record('$screen_load', { $duration_ms, $screen_name: screen })
+    }
+    case 'perf_vitals':
+      for (const key of ['lcp_ms', 'inp_ms', 'fcp_ms', 'ttfb_ms', 'cls']) {
+        const value = call[key]
+        if (value === undefined) continue
+        if (!Number.isFinite(value) || value < 0) {
+          warn('invalid vital')
+          continue
+        }
+        vitals ??= { $page: screen }
+        if (key === 'cls') vitals.$cls_milli = Math.round(value * 1000)
+        else vitals['$' + key] = Math.round(value)
+      }
       return
     case 'route':
     case 'screen': {
+      if (cmd === 'route') finishPage()
       const value = cmd === 'route' ? routeName(call.path) : name
       if (!value) return warn('empty screen')
       if ([...value].length > 200) warn('screen truncated')
@@ -119,7 +159,7 @@ function command(call) {
 
 reply({ hello: {
   sdk: sdk.name, version: sdk.version, contract: '1.3', skips: {},
-  capabilities: ['app_start', 'screen_load', 'web_vitals', 'hangs', 'frames', 'network',
+  capabilities: ['lifecycle', 'app_start', 'screen_load', 'web_vitals', 'hangs', 'frames', 'network',
     'native_frames', 'exit_reasons', 'screenshot', 'masking', 'logs'],
 } })
 for await (const line of createInterface({ input: process.stdin })) {
