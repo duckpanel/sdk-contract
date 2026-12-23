@@ -29,8 +29,75 @@ function routeName(path) {
       ? '*' : segment).join('/')
 }
 
+const frameBounds = [4, 8, 12, 17, 25, 33, 50, 75, 100, 150, 250, 400, 700, 1000, 2000, Infinity]
+const callBounds = [10, 25, 50, 100, 150, 250, 400, 600, 1000, 1500, 2500, 4000, 6000, 10000, 30000, Infinity]
+const frames = new Map()
+const calls = new Map()
+let windowEnd, sampled, networkName
+
+function configurePerformance() {
+  const rate = options.performance_sample_rate === undefined ? 1 : options.performance_sample_rate
+  if (!Number.isFinite(rate) || rate < 0 || rate > 1) warn('invalid performance sample rate')
+  const file = join(process.env.DUCKPANEL_CONFORMANCE_STATE_DIR, 'sample')
+  if (!existsSync(file)) writeFileSync(file, String(Math.random()))
+  sampled = Number(readFileSync(file, 'utf8')) < (Number.isFinite(rate) ? Math.max(0, Math.min(rate, 1)) : 1)
+  networkName = options.network_name === 'test'
+    ? (url, method, name) => url.includes('/drop/') ? null : url.includes('/rename/') ? 'renamed' : name
+    : undefined
+}
+
+function endpointName(endpoint) {
+  return endpoint.host + routeName(endpoint.pathname)
+}
+
+function bucket(duration, bounds) {
+  if (!Number.isFinite(duration) || duration < 0) {
+    warn('invalid duration')
+    return -1
+  }
+  windowEnd ??= clock + 60000
+  const ms = Math.round(duration)
+  return bounds.findIndex(bound => ms <= bound)
+}
+
+function measureCall({ url: raw, method, duration_ms, status }) {
+  if (typeof raw !== 'string' || !URL.canParse(raw) || typeof method !== 'string' || !method.trim())
+    return warn('invalid call')
+  const endpoint = new URL(raw)
+  if (endpoint.origin === url.origin) return
+  let $method = method.toUpperCase()
+  let $endpoint = endpointName(endpoint)
+  if (networkName) $endpoint = networkName(raw, $method, $endpoint)
+  if ($endpoint === null) return
+  const index = bucket(duration_ms, callBounds)
+  if (index < 0) return
+  let key = JSON.stringify([$endpoint, $method])
+  if (!calls.has(key) && calls.size >= 50) {
+    $endpoint = 'other'
+    $method = 'OTHER'
+    key = 'other'
+  }
+  if (!calls.has(key)) calls.set(key, { $endpoint, $method, $buckets: Array(16).fill(0), $failed: 0 })
+  const stats = calls.get(key)
+  stats.$buckets[index]++
+  if (status == null || (status >= 500 && status < 600)) stats.$failed++
+}
+
+function clearWindow() {
+  frames.clear()
+  calls.clear()
+  windowEnd = undefined
+}
+
+function finishWindow() {
+  for (const [$scene, $buckets] of frames) record('$frame_stats', { $scene, $buckets })
+  for (const stats of calls.values()) record('$network_stats', stats)
+  clearWindow()
+}
+
 function record(event, props, caller) {
-  queue.push({ event, distinct_id, time: Date.now(), props: { ...props, $platform: 'web', $session_id: session, ...caller } })
+  const summary = event === '$frame_stats' || event === '$network_stats'
+  queue.push({ event, distinct_id, time: Date.now(), props: { ...props, $platform: 'web', $session_id: summary ? undefined : session, ...caller } })
 }
 
 async function flush() {
@@ -51,6 +118,7 @@ function command(call) {
   switch (cmd) {
     case 'init':
       options = call.options
+      configurePerformance()
       url = new URL(options.endpoint + '/v1/batch')
       url.searchParams.set('key', call.key)
       optedOut = options.opt_out_by_default ?? false
@@ -59,12 +127,10 @@ function command(call) {
       return
     case 'clock':
       clock += call.advance_ms
+      if (windowEnd !== undefined && clock >= windowEnd) finishWindow()
       return
     case 'route_name': return routeName(call.route)
-    case 'endpoint_name': {
-      const endpoint = new URL(call.url)
-      return endpoint.host + routeName(endpoint.pathname)
-    }
+    case 'endpoint_name': return endpointName(new URL(call.url))
     case 'has_opted_out': return optedOut
     case 'opt_out':
     case 'reset':
@@ -76,12 +142,14 @@ function command(call) {
       queue.length = trail.length = 0
       registered = {}
       timers.clear()
+      clearWindow()
       loads.length = 0
       vitals = undefined
       screen = undefined
       return
     case 'background':
     case 'close':
+      finishWindow()
       finishPage()
       return flush()
     case 'flush': return flush()
@@ -96,8 +164,25 @@ function command(call) {
       record(call.event, registered, props)
       trail.push({ time: Date.now(), kind: 'event', message: call.event, data: {} })
       return
+    case 'perf_frames':
+      if (!sampled || options.performance?.frames === false) return
+      for (const duration of call.durations_ms) {
+        const index = bucket(duration, frameBounds)
+        if (index < 0) continue
+        let scene = screen ?? 'unknown'
+        if (!frames.has(scene) && frames.size >= 10) scene = 'other'
+        if (!frames.has(scene)) frames.set(scene, Array(16).fill(0))
+        frames.get(scene)[index]++
+      }
+      return
+    case 'perf_calls':
+      if (!sampled || options.performance?.network === false) return
+      for (const measurement of call.calls) measureCall(measurement)
+      return
     case 'perf_start':
     case 'perf_screen': {
+      if (cmd === 'perf_start' ? options.performance?.app_start === false
+        : !sampled || options.performance?.screen_load === false) return
       const { duration_ms, kind } = call
       if (!Number.isFinite(duration_ms) || duration_ms < 0 || duration_ms > 60000)
         return warn('invalid duration')
@@ -112,6 +197,7 @@ function command(call) {
       return record('$screen_load', { $duration_ms, $screen_name: screen })
     }
     case 'perf_vitals':
+      if (options.performance?.web_vitals === false) return
       for (const key of ['lcp_ms', 'inp_ms', 'fcp_ms', 'ttfb_ms', 'cls']) {
         const value = call[key]
         if (value === undefined) continue

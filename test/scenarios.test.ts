@@ -7,7 +7,7 @@ test('scenarios cite existing rules and cover every non-native MUST', () => {
   const spec = readFileSync('SPEC.md', 'utf8')
   const rules = new Map([...spec.matchAll(/^\| (C-[A-Z]+-\d+) \| (MUST|SHOULD|MAY) \|/gm)]
     .map(([, id, level]) => [id, level] as const))
-  expect(rules.size).toBe(76)
+  expect(rules.size).toBe(79)
   const cited = new Set<string>()
   for (const scenario of scenarios) {
     expect(scenario.rules.length).toBeGreaterThan(0)
@@ -98,7 +98,9 @@ test('C-END-3 fails a reference adapter that falls back on invalid input', async
 
 test('performance scenarios are for 1.3 devices', () => {
   for (const id of ['app start', 'screen load', 'web vitals', 'no super properties',
-    'screen names', 'route naming cases', 'route crumb', '1.3 merge']) {
+    'screen names', 'route naming cases', 'route crumb', '1.3 merge', 'frame histogram', 'call histogram',
+    'folding', 'early end', 'invalid measurement', 'endpoint naming cases', 'own calls and callback',
+    'switches', 'sample rate zero', 'sample rate clamp 1.5', 'sample rate clamp x', 'sample rate clamp -1']) {
     const scenario = scenarios.find(s => s.id === id)
     expect(scenario?.minContract, id).toBe('1.3')
     expect(scenario?.profiles ?? ['device']).toEqual(['device'])

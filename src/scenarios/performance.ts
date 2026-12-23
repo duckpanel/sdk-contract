@@ -6,6 +6,9 @@ import { mergeOrder } from './identity.js'
 
 const cases = JSON.parse(readFileSync(new URL('../../fixtures/naming-cases.json', import.meta.url), 'utf8'))
 
+const api = 'https://api.example.com'
+const call = (url: string, duration_ms = 10, status = 200) => ({ url, method: 'GET', duration_ms, status })
+
 export const performance: Scenario[] = [
   check('C-PERF-1', 'app start', async ({ init, send, flush, warnings }) => {
     await init()
@@ -94,4 +97,110 @@ export const performance: Scenario[] = [
     const timing = (await client.flush(3)).find(e => e.event === '$timing')
     assert.ok(timing && !('x' in timing.props))
   }),
+  { ...check('C-PERF-3', 'frame histogram', async ({ init, screen, send, clock, flush, wait, events }) => {
+    await init()
+    await screen('Game')
+    await send('perf_frames', { durations_ms: [3, 4, 5, 16, 17, 18, 700, 701, 2001] })
+    await clock(59999)
+    await flush(0)
+    await wait(() => events().some(e => e.event === '$frame_stats'), 300, false)
+    await clock(1)
+    const frames = (await flush()).filter(e => e.event === '$frame_stats')
+    assert.equal(frames.length, 1)
+    const { props } = frames[0]
+    assert.equal(props.$scene, 'Game')
+    assert.deepEqual(props.$buckets, [2, 1, 0, 2, 1, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 1])
+    assert.ok(!('$session_id' in props))
+  }, 'frames'), rules: ['C-PERF-3', 'C-PERF-2'] },
+  check('C-PERF-3', 'call histogram', async ({ init, send, clock, flush }) => {
+    await init()
+    const users = api + '/users'
+    await send('perf_calls', { calls: [
+      { ...call(users + '/1'), method: 'get' }, call(users + '/2', 11), call(users + '/3', 30001, 503),
+      { url: users, method: 'POST', duration_ms: 5 },
+    ] })
+    await clock(60000)
+    const stats = (await flush(2)).filter(e => e.event === '$network_stats')
+    assert.equal(stats.length, 2)
+    for (const { props } of stats) {
+      assert.equal(props.$failed, 1)
+      assert.ok(!('$session_id' in props))
+    }
+    const get = stats.find(e => e.props.$method === 'GET')?.props
+    const post = stats.find(e => e.props.$method === 'POST')?.props
+    assert.equal(get?.$endpoint, 'api.example.com/users/*')
+    assert.deepEqual(get.$buckets, [1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1])
+    assert.equal(post?.$endpoint, 'api.example.com/users')
+    assert.deepEqual(post.$buckets, [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
+  }, 'network'),
+  check('C-PERF-3', 'folding', async ({ init, screen, send, clock, flush }) => {
+    await init()
+    const scenes = Array.from({ length: 11 }, (_, i) => 'S' + i)
+    for (const scene of scenes) {
+      await screen(scene)
+      await send('perf_frames', { durations_ms: [16] })
+    }
+    await clock(60000)
+    const frames = (await flush(11)).filter(e => e.event === '$frame_stats')
+    assert.deepEqual(frames.map(e => e.props.$scene).sort(), [...scenes.slice(0, 10), 'other'])
+    const endpoints = Array.from({ length: 51 }, (_, i) => 'api.example.com/e-a' + i)
+    await send('perf_calls', { calls: endpoints.map(e => call('https://' + e)) })
+    await clock(60000)
+    const stats = (await flush(62)).filter(e => e.event === '$network_stats')
+    assert.deepEqual(stats.map(e => [e.props.$endpoint, e.props.$method]).sort(),
+      [...endpoints.slice(0, 50).map(e => [e, 'GET']), ['other', 'OTHER']].sort())
+  }, 'frames', 'network'),
+  check('C-PERF-3', 'early end', async ({ init, send, wait, events }) => {
+    await init()
+    await send('perf_frames', { durations_ms: [16] })
+    await send('background')
+    await wait(() => events().some(e => e.event === '$frame_stats' && e.props.$scene === 'unknown'))
+  }, 'frames', 'lifecycle'),
+  check('C-PERF-1', 'invalid measurement', async ({ init, send, clock, flush, warnings }) => {
+    await init()
+    const before = warnings.length
+    await send('perf_calls', { calls: [call(api), call(api, -5), call(api)] })
+    assert.ok(warnings.length > before)
+    await clock(60000)
+    const stats = (await flush()).filter(e => e.event === '$network_stats')
+    assert.deepEqual(stats.map(e => e.props.$buckets), [[2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]])
+  }, 'network'),
+  check('C-PERF-4', 'endpoint naming cases', async ({ send }) => {
+    for (const { url, name } of cases.endpoints) assert.equal(await send('endpoint_name', { url }), name)
+  }, 'network'),
+  check('C-PERF-4', 'own calls and callback', async ({ init, send, clock, flush, server }) => {
+    await init({ network_name: 'test' })
+    await send('perf_calls', { calls: [call(server.url + '/v1/batch?key=test'),
+      call(api + '/drop/1'), call(api + '/rename/1'), call(api + '/keep/1')] })
+    await clock(60000)
+    const stats = (await flush(2)).filter(e => e.event === '$network_stats')
+    assert.deepEqual(stats.map(e => e.props.$endpoint).sort(), ['api.example.com/keep/*', 'renamed'])
+  }, 'network'),
+  check('C-PERF-6', 'switches', async ({ init, screen, send, track, flush }) => {
+    await init({ performance: { screen_load: false } })
+    await screen('A')
+    await send('perf_screen', { duration_ms: 10 })
+    await track('probe')
+    assert.deepEqual((await flush()).map(e => e.event), ['probe'])
+  }, 'screen_load'),
+  check('C-PERF-6', 'sample rate zero', async ({ init, adapter, screen, send, clock, track, flush }) => {
+    await init({ performance_sample_rate: 0 })
+    const { capabilities } = adapter.hello
+    await screen('A')
+    await send('perf_screen', { duration_ms: 10 })
+    if (capabilities.includes('frames')) await send('perf_frames', { durations_ms: [16] })
+    if (capabilities.includes('network')) await send('perf_calls', { calls: [call(api)] })
+    await clock(60000)
+    await track('probe')
+    assert.deepEqual((await flush()).map(e => e.event), ['probe'])
+    if (capabilities.includes('app_start')) {
+      await send('perf_start', { duration_ms: 100, kind: 'cold' })
+      assert.deepEqual((await flush(2)).map(e => e.event), ['probe', '$app_start'])
+    }
+  }, 'screen_load'),
+  ...[1.5, 'x', -1].map(rate => check('C-PERF-6', 'sample rate clamp ' + rate, async ({ init, warnings }) => {
+    const before = warnings.length
+    await init({ performance_sample_rate: rate })
+    assert.ok(warnings.length > before)
+  })),
 ].map(s => ({ ...s, minContract: '1.3' }))
