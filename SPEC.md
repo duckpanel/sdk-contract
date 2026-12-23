@@ -2,7 +2,7 @@
 
 MUST marks required behaviour, SHOULD a recommendation and MAY an option.
 R numbers refer to the SDK consistency inventory. “Agreed” denotes shared behaviour.
-The [requests](fixtures/requests) store the request target in `_url` outside the transmitted body.
+The [requests](fixtures/requests) store the request target in `_url` outside the transmitted body. Every top-level key of a request fixture that starts with `_` is a note about the fixture and is never transmitted: `_url`, and on the error fixtures `_source` (where the report was captured, or that it was constructed) and `_position` (the runtime's own line and column for the first frame, before this contract's bases are applied). A test that replays a fixture removes every such key first.
 
 *Rules apply to device clients unless marked
 server. A server client meets the server rules and the shared rules listed in
