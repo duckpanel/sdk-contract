@@ -7,7 +7,7 @@ test('scenarios cite existing rules and cover every non-native MUST', () => {
   const spec = readFileSync('SPEC.md', 'utf8')
   const rules = new Map([...spec.matchAll(/^\| (C-[A-Z]+-\d+) \| (MUST|SHOULD|MAY) \|/gm)]
     .map(([, id, level]) => [id, level] as const))
-  expect(rules.size).toBe(89)
+  expect(rules.size).toBe(92)
   const cited = new Set<string>()
   for (const scenario of scenarios) {
     expect(scenario.rules.length).toBeGreaterThan(0)

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { gunzipSync } from 'node:zlib'
 import type { Scenario } from '../runner.js'
 import { check } from './helpers.js'
 
@@ -12,19 +13,30 @@ async function setup(c: Client, options: Record<string, unknown> = shot, masking
   await c.send('attachment_source', { screenshot: { format: 'png', bytes: 1000 }, masking, log: ['a', 'b'] })
 }
 
-async function capture(c: Client, kind?: 'screenshot' | 'log', unhandled = true) {
+async function report(c: Client, unhandled = true) {
   const count = c.events().length
   await c.capture('failure ' + count, { unhandled })
   const errors = (await c.flush(count + 1)).slice(count).filter(e => e.event === '$error')
   assert.equal(errors.length, 1)
-  const list = errors[0].props.$attachments
+  return errors[0].props
+}
+
+async function capture(c: Client, kind?: 'screenshot' | 'log', unhandled = true, size = 1000) {
+  const props = await report(c, unhandled)
+  const list = props.$attachments
   if (!kind) return assert.equal(list, undefined)
   assert.ok(Array.isArray(list))
   assert.equal(list.length, 1)
   const { id, bytes } = list[0]
   assert.match(id, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i)
   assert.ok(Number.isInteger(bytes) && bytes > 0)
-  assert.deepEqual(list, [{ id, kind, bytes: kind === 'screenshot' ? 1000 : bytes }])
+  assert.deepEqual(list, [{ id, kind, bytes: kind === 'screenshot' ? size : bytes }])
+  return { id, bytes, props }
+}
+
+async function upload(c: Client) {
+  await c.wait(() => c.uploads().length > 0)
+  return c.uploads()[0]
 }
 
 export const attachments: Scenario[] = [
@@ -91,4 +103,91 @@ export const attachments: Scenario[] = [
     await setup(c, { ...shot, mask: false }, 'unavailable')
     await capture(c, 'screenshot')
   }, 'screenshot'),
+  {
+    ...check('C-ATT-7', 'not wanted', async c => {
+      await setup(c)
+      await capture(c, 'screenshot')
+      await c.wait(() => c.uploads().length > 0, 1500, false)
+    }, 'screenshot'),
+    rules: ['C-ATT-7', 'C-WIRE-1'],
+  },
+  check('C-ATT-7', 'wanted only', async c => {
+    await setup(c, { ...shot, attach_logs: true })
+    c.server.attachments(ids => {
+      const list = c.events().find(e => e.event === '$error')?.props.$attachments
+      return ids.filter(id => Array.isArray(list) && list.some(a => a.id === id && a.kind === 'screenshot'))
+    })
+    const list = (await report(c)).$attachments
+    assert.ok(Array.isArray(list))
+    assert.deepEqual(list.map(a => a.kind).sort(), ['log', 'screenshot'])
+    const { id } = list.find(a => a.kind === 'screenshot')
+    const u = await upload(c)
+    assert.equal(u.method, 'PUT')
+    assert.equal(u.url, `/v1/attachments/${id}?key=test`)
+    assert.equal(u.headers.authorization, 'Bearer t-' + id)
+    assert.equal(u.headers['content-type'], 'image/png')
+    assert.equal(u.raw.length, 1000)
+    await c.wait(() => c.uploads().length > 1, 1500, false)
+  }, 'screenshot', 'logs'),
+  check('C-ATT-7', 'retry', async c => {
+    await setup(c)
+    c.server.uploadMode({ status: 503 }, 1)
+    c.server.attachments('all')
+    const item = await capture(c, 'screenshot')
+    await c.wait(() => c.uploads().length >= 2, 3000)
+    const [first, second] = c.uploads()
+    assert.equal(first.url, `/v1/attachments/${item?.id}?key=test`)
+    assert.equal(second.url, first.url)
+    assert.ok(second.at - first.at >= 790)
+    assert.equal(c.uploads().length, 2)
+  }, 'screenshot'),
+  check('C-ATT-7', '409 completes', async c => {
+    await setup(c)
+    c.server.uploadMode({ status: 409 })
+    c.server.attachments('all')
+    await capture(c, 'screenshot')
+    await upload(c)
+    await c.wait(() => c.uploads().length > 1, 1500, false)
+  }, 'screenshot'),
+  ...['opt_out', 'reset'].map(cmd => check('C-ATT-7', cmd.replace('_', '-') + ' deletes', async c => {
+    await setup(c)
+    c.server.uploadMode('offline')
+    c.server.attachments('all')
+    await capture(c, 'screenshot')
+    await upload(c)
+    await c.send(cmd)
+    await c.wait(() => c.uploads().length > 1, 2500, false)
+  }, 'screenshot')),
+  ...[204800, 358400].map(reencoded_bytes => check('C-ATT-6', 'screenshot size ' + reencoded_bytes, async c => {
+    await c.init(shot)
+    await c.send('attachment_source', { screenshot: { format: 'png', bytes: 409600, reencoded_bytes }, masking: 'ok' })
+    c.server.attachments('all')
+    if (reencoded_bytes === 358400) return void await capture(c)
+    await capture(c, 'screenshot', true, 204800)
+    assert.equal((await upload(c)).raw.length, 204800)
+  }, 'screenshot')),
+  check('C-ATT-6', 'log caps', async c => {
+    await c.init({ attach_logs: true })
+    const log = Array.from({ length: 599 }, (_, i) => 'L' + (i + 1))
+    await c.send('attachment_source', { log: [...log, 'é'.repeat(3000)] })
+    c.server.attachments('all')
+    const item = await capture(c, 'log')
+    const u = await upload(c)
+    assert.equal(u.headers['content-type'], 'text/plain')
+    assert.equal(u.raw.length, item?.bytes)
+    const lines = gunzipSync(u.raw).toString().split('\n')
+    assert.match(lines.pop()!, /^é{1,1024}$/)
+    assert.deepEqual(lines, log.slice(100))
+  }, 'logs'),
+  check('C-ATT-4', 'veto', async c => {
+    await setup(c, { ...shot, attach_logs: true, before_attachment: 'test' })
+    await c.screen('Home')
+    c.server.attachments('all')
+    const item = await capture(c, 'log')
+    const line = gunzipSync((await upload(c)).raw).toString()
+    assert.ok(!line.includes('\n'))
+    assert.deepEqual(JSON.parse(line), {
+      kind: 'log', screen_name: 'Home', error_type: item?.props.$error_type, handled: false, fatal: false, count: 2,
+    })
+  }, 'screenshot', 'logs'),
 ].map(s => ({ ...s, minContract: '1.3' }))

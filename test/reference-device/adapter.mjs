@@ -1,3 +1,5 @@
+import { setTimeout as sleep } from 'node:timers/promises'
+import { gzipSync } from 'node:zlib'
 import { existsSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createInterface } from 'node:readline'
@@ -24,24 +26,66 @@ let options, url, distinct_id, optedOut, screen
 let source = {}, noCapture = false, lastShot = -Infinity
 const held = new Map()
 
+function compressLog(lines) {
+  const recent = []
+  let remaining = 256 * 1024
+  for (const line of lines.slice(-500).reverse()) {
+    const bytes = Buffer.from(line)
+    let end = Math.min(bytes.length, 2048)
+    while ((bytes[end] & 0xc0) === 0x80) end--
+    if (end > remaining) break
+    recent.push(bytes.toString('utf8', 0, end))
+    remaining -= end + 1
+  }
+  return gzipSync(recent.reverse().join('\n'))
+}
+
+function beforeAttachment(info) {
+  if (options.before_attachment !== 'test') return true
+  if (info.kind === 'screenshot') return false
+  const { lines, ...fields } = info
+  info.lines = [JSON.stringify({ ...fields, count: lines.length })]
+  return true
+}
+
+function discard(id) {
+  const item = held.get(id)
+  if (!item) return
+  clearTimeout(item.timer)
+  item.controller.abort()
+  held.delete(id)
+}
+
 function attachments(unhandled) {
   if (!unhandled && options.attach_on !== 'all') return
   const list = []
-  function hold(kind, data) {
+  const info = { screen_name: screen, error_type: 'Error', handled: !unhandled, fatal: false }
+  function hold(kind, data, type) {
+    let total = data.length
+    for (const item of held.values()) total += item.data.length
+    if (held.size >= 10 || total > 5 * 1024 * 1024) return
     const id = crypto.randomUUID()
-    held.set(id, data)
+    const timer = setTimeout(discard, 86400000, id).unref()
+    held.set(id, { data, type, timer, controller: new AbortController() })
     list.push({ id, kind, bytes: data.length })
   }
   if (options.attach_screenshot && source.screenshot && !noCapture && clock - lastShot >= 2000 &&
       (options.mask === false || source.masking === 'ok')) {
     const blocked = options.no_screenshot_on?.some(pattern =>
       !screen || new RegExp('^' + pattern.split('*').map(RegExp.escape).join('.*') + '$', 's').test(screen))
-    if (!blocked) {
-      hold('screenshot', Buffer.alloc(source.screenshot.bytes))
-      lastShot = clock
+    if (!blocked && beforeAttachment({ ...info, kind: 'screenshot' })) {
+      const { format, bytes, reencoded_bytes } = source.screenshot
+      const size = bytes > 300 * 1024 ? reencoded_bytes : bytes
+      if (size > 0 && size <= 300 * 1024 && ['jpeg', 'png', 'webp'].includes(format)) {
+        hold('screenshot', Buffer.alloc(size), 'image/' + format)
+        lastShot = clock
+      }
     }
   }
-  if (options.attach_logs && source.log?.length) hold('log', Buffer.from(source.log.join('\n')))
+  if (options.attach_logs && source.log?.length) {
+    const log = { ...info, kind: 'log', lines: source.log }
+    if (beforeAttachment(log)) hold('log', compressLog(log.lines), 'text/plain')
+  }
   return list.length ? list : undefined
 }
 
@@ -128,12 +172,56 @@ function record(event, props, caller) {
   queue.push({ event, distinct_id, time: Date.now(), props: { ...props, $platform: 'web', ...(summary ? {} : { $session_id: session }), ...caller } })
 }
 
+let uploading = false
+async function upload() {
+  if (uploading) return
+  uploading = true
+  for (const [id, item] of held) {
+    if (!item.token) continue
+    const target = new URL(url)
+    target.pathname = target.pathname.replace(/batch$/, 'attachments/' + id)
+    const headers = { authorization: 'Bearer ' + item.token, 'content-type': item.type }
+    for (let attempt = 0; attempt < 5 && held.has(id); attempt++) {
+      try {
+        const response = await fetch(target, {
+          method: 'PUT', headers, body: item.data, redirect: 'manual', signal: item.controller.signal,
+        })
+        await response.body?.cancel()
+        if (response.status !== 429 && response.status < 500) break
+      } catch {
+        if (!held.has(id)) break
+      }
+      if (attempt < 4) {
+        const delay = 1000 * 2 ** attempt * (0.8 + Math.random() * 0.4)
+        await sleep(delay, undefined, { signal: item.controller.signal }).catch(() => {})
+      }
+    }
+    discard(id)
+  }
+  uploading = false
+}
+
 async function flush() {
   while (!optedOut && queue.length) {
-    const body = JSON.stringify({ batch_id: crypto.randomUUID(), sdk, events: queue.splice(0, 500) })
-    const response = await fetch(url, { method: 'POST', body, redirect: 'manual' })
-    await response.arrayBuffer()
-    held.clear()
+    const events = queue.splice(0, 500)
+    const body = JSON.stringify({ batch_id: crypto.randomUUID(), sdk, events })
+    let wanted
+    try {
+      const response = await fetch(url, { method: 'POST', body, redirect: 'manual' })
+      const answer = await response.json().catch(() => null)
+      if (response.ok && Array.isArray(answer?.attachments)) wanted = answer.attachments
+    } finally {
+      for (const event of events) {
+        if (event.event !== '$error') continue
+        for (const { id } of event.props.$attachments ?? []) {
+          const token = wanted?.find(entry => entry?.id === id)?.token
+          const item = held.get(id)
+          if (item && typeof token === 'string' && token) item.token = token
+          else discard(id)
+        }
+      }
+      void upload()
+    }
   }
 }
 
@@ -204,7 +292,7 @@ function command(call) {
       }
       queue.length = trail.length = 0
       registered = {}
-      held.clear()
+      for (const id of held.keys()) discard(id)
       timers.clear()
       clearWindow()
       loads.length = 0
