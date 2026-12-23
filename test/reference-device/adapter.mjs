@@ -21,6 +21,30 @@ let registered = {}
 let session = crypto.randomUUID()
 let options, url, distinct_id, optedOut, screen
 
+let source = {}, noCapture = false, lastShot = -Infinity
+const held = new Map()
+
+function attachments(unhandled) {
+  if (!unhandled && options.attach_on !== 'all') return
+  const list = []
+  function hold(kind, data) {
+    const id = crypto.randomUUID()
+    held.set(id, data)
+    list.push({ id, kind, bytes: data.length })
+  }
+  if (options.attach_screenshot && source.screenshot && !noCapture && clock - lastShot >= 2000 &&
+      (options.mask === false || source.masking === 'ok')) {
+    const blocked = options.no_screenshot_on?.some(pattern =>
+      !screen || new RegExp('^' + pattern.split('*').map(RegExp.escape).join('.*') + '$', 's').test(screen))
+    if (!blocked) {
+      hold('screenshot', Buffer.alloc(source.screenshot.bytes))
+      lastShot = clock
+    }
+  }
+  if (options.attach_logs && source.log?.length) hold('log', Buffer.from(source.log.join('\n')))
+  return list.length ? list : undefined
+}
+
 function newIdentity() {
   distinct_id = crypto.randomUUID()
   writeFileSync(idFile, distinct_id)
@@ -109,6 +133,7 @@ async function flush() {
     const body = JSON.stringify({ batch_id: crypto.randomUUID(), sdk, events: queue.splice(0, 500) })
     const response = await fetch(url, { method: 'POST', body, redirect: 'manual' })
     await response.arrayBuffer()
+    held.clear()
   }
 }
 
@@ -179,6 +204,7 @@ function command(call) {
       }
       queue.length = trail.length = 0
       registered = {}
+      held.clear()
       timers.clear()
       clearWindow()
       loads.length = 0
@@ -285,9 +311,17 @@ function command(call) {
       })
       writeFileSync(crashFile, JSON.stringify(queue.pop()))
       return
+    case 'attachment_source':
+      source = call
+      return
+    case 'mark_no_capture':
+      noCapture = call.on
+      return
     case 'capture_error':
+      if (optedOut || options.capture_errors === false) return
       return record('$error', {
         ...registered, $error_type: 'Error', $error_message: call.message, $handled: !call.unhandled,
+        $attachments: attachments(call.unhandled),
         $fatal: false, $mechanism: 'exception', $context: call.context, $screen_name: screen,
         $trail: trail.slice(), $frames: [], $environment: options.environment ?? 'production', $release: options.release,
       })

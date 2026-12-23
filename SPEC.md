@@ -166,6 +166,17 @@ Performance events begin with `$`, so C-TTL-6 applies: only an init lifetime rea
 | C-HANG-1 | MUST | With `hangs`, also report a hang of at least `hang_error_ms` (default 2,000, never below `hang_threshold_ms`) as $error. It carries $error_type `Hang`, $mechanism `hang`, $handled false, $fatal false and the main thread's stack. A hang that ends in a kill is reported on the next launch with $fatal true if its stack was saved. Hang errors follow C-ERR-1 to C-ERR-4. Of the performance options, only `performance.hangs: false` affects them. | contract 1.3 |
 | C-HANG-2 | MUST | With `exit_reasons`, read the system's record of the previous exit at launch. Report an ANR, a recorded or deduced out-of-memory kill, or another abnormal exit once, as $error. It carries $handled false, $fatal true, $mechanism `anr`, `oom` or `exit`, and $error_type `ANR`, `OutOfMemory` or the reason the system gives. When a record exists, send it in place of a saved hang report from the same run. These reports follow C-ERR-1 to C-ERR-4 and ignore the performance options. | contract 1.3 |
 
+## Attachments
+
+A screenshot or a device log can be attached to an error report. The device lists what it holds; the server's answer names what it wants; only those are uploaded. The server scrubs secrets from log attachments on upload, as it does for `$context`; an SDK does nothing beyond C-ATT-4.
+
+| ID | Level | Behaviour | Source |
+|---|---|---|---|
+| C-ATT-1 | MUST | Take no screenshot or log unless init sets `attach_screenshot: true` or `attach_logs: true`. List what the device holds for a report as `$attachments: [{id, kind, bytes}]`, with a UUIDv4, `screenshot` or `log`, and the number of bytes to upload. | contract 1.3 |
+| C-ATT-2 | MUST | Attach only to a report that passed before_send and C-ERR-4, has $mechanism `exception`, and is unhandled or fatal. `attach_on: "all"` also admits handled reports. Take at most one screenshot in any 2,000 ms of the SDK's monotonic clock. | contract 1.3 |
+| C-ATT-3 | MUST | Take no screenshot when the current screen matches an entry of `no_screenshot_on`, where `*` matches any run of characters and the match is case-sensitive over the whole name. Take none when that list is not empty and no screen is known, or while a view marked no-capture is shown. These rules do not apply to logs. See the [cases](fixtures/no-screenshot-cases.json). | contract 1.3 |
+| C-ATT-5 | MUST | With `mask` (default true), cover every text, text field, image and web view with a solid block before encoding, where the UI toolkit reports them. On game engines black out the regions the developer marked. When masking is on and cannot be done, take no screenshot. An SDK with `masking` keeps a native test that draws a text, a text field, an image and one view marked safe, captures them, and checks that each hidden rectangle is one colour and the safe one is not. | contract 1.3 |
+
 ## Server clients
 
 | ID | Level | Behaviour | Source |

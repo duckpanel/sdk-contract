@@ -1,3 +1,4 @@
+import { attachments } from './attachments.js'
 import { hangs } from './hangs.js'
 import { performance } from './performance.js'
 import { timing } from './timing.js'
@@ -13,5 +14,5 @@ import { errors } from './errors.js'
 import { platform } from './platform.js'
 
 export const scenarios = [
-  ...api, ...wire, ...endpoint, ...delivery, ...identity, ...opt, ...ttl, ...errors, ...platform, ...server, ...timing, ...performance, ...hangs,
+  ...api, ...wire, ...endpoint, ...delivery, ...identity, ...opt, ...ttl, ...errors, ...platform, ...server, ...timing, ...performance, ...hangs, ...attachments,
 ]

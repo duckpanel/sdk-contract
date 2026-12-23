@@ -1,0 +1,14 @@
+{
+  "no_screenshot_on": ["Checkout", "/settings/*"],
+  "cases": [
+    {"screen": null, "shot": false},
+    {"screen": "Checkout", "shot": false},
+    {"screen": "checkout", "shot": true},
+    {"screen": "Checkout2", "shot": true},
+    {"screen": "/settings/profile", "shot": false},
+    {"screen": "/settings/a/b", "shot": false},
+    {"screen": "/settings/", "shot": false},
+    {"screen": "/settings", "shot": true},
+    {"screen": "Home", "shot": true}
+  ]
+}
