@@ -63,7 +63,7 @@ For `capture_error`, an object in `context` is error data and a string is a hand
   - **`before_attachment: "test"` installs this callback:**
     - a screenshot is dropped;
     - a log is kept, with its lines replaced by one line, `JSON.stringify({kind, screen_name, error_type, handled, fatal, count})`, where `count` is the number of lines it was given.
-- `capture_error` may carry `unhandled: true`. The adapter routes the error through the SDK's automatic-capture path, as its uncaught-error hook would.
+- `capture_error` may carry `unhandled: true`. The adapter routes the error through the SDK's automatic-capture path, as its uncaught-error hook would, or, where the runtime has no such hook, through C-PLAT-11's catch-all (Go: a deferred recover helper).
 - **The SDK clock.** The adapter replaces the SDK's monotonic clock with a manual clock that only `clock` moves. It is used for timings, summary windows and the hang, screen-load and screenshot limits. Event `time`, batching, retries and error rate limits stay on real time.
 - **Runner action.** `crash()` sends `crash`, waits up to five seconds for the adapter to exit and launches a fresh adapter with the same state directory.
 - **Fake server.** A batch answer is `{}` unless a scenario asks the fake server to want attachments; it is then `{"ok":true,"attachments":[{"id":…,"token":"t-<id>"}]}`. `PUT …/v1/attachments/<id>` is recorded separately from batches.
@@ -72,7 +72,7 @@ For `capture_error`, an object in `context` is error data and a string is a hand
 |---|---|
 | `clock` | `advance_ms` (advance the SDK clock and run whatever became due) |
 | `screen` | `name` (the public screen call) |
-| `route` | `path` (feed the SDK's automatic screen source, as a route change would) |
+| `route` | `path` (feed the SDK's automatic screen source, as a route change would; an SDK with no navigation to hook calls screen with its public route-naming function's result, the function `route_name` uses) |
 | `route_name` | `route` (value: the normalised name; pure) |
 | `endpoint_name` | `url` (value: the `$endpoint` name; pure) |
 | `time` | `name`; server: `distinct_id?`, `context?` (value: a timer handle string; device: null) |
