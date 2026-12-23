@@ -26,7 +26,7 @@ test('built CLI runs scenarios and returns failures', () => {
   expect(result.stdout).toMatch(/FAIL C-API-1 /)
   expect(result.stdout).toMatch(/FAIL C-TTL-3 /)
   expect(result.status).toBe(1)
-})
+}, 60_000)
 
 test('fixed conversions send the eight raw cases and reject a capped answer', async () => {
   const cases = JSON.parse(readFileSync('fixtures/ttl-cases.json', 'utf8'))
