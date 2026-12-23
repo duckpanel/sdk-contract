@@ -1,7 +1,71 @@
 import assert from 'node:assert/strict'
 import { check, shared } from './helpers.js'
 
+function handled(event: string, props: Record<string, unknown>) {
+  assert.equal(event, '$error')
+  assert.equal(props.$error_message, 'failure')
+  assert.ok(props.$error_type && props.$environment && props.$platform)
+  assert.equal(props.$handled, true)
+  assert.equal(props.$fatal, false)
+  assert.ok(Array.isArray(props.$trail) && Array.isArray(props.$frames))
+  return props.$frames
+}
+
+const additions = [
+  { ...shared('C-NAT-1', 'frame kinds', async ({ init, capture, flush, requests }) => {
+    await init()
+    await capture()
+    const [report] = await flush()
+    assert.equal(report.event, '$error')
+    assert.ok(Array.isArray(report.props.$frames))
+    assert.deepEqual(requests().flatMap(r => r.problems), [])
+  }), rules: ['C-NAT-1', 'C-NAT-2'] },
+  shared('C-NAT-3', 'mechanism', async ({ adapter, init, capture, flush }) => {
+    await init()
+    await capture()
+    assert.equal((await flush())[0].props.$mechanism, 'exception')
+    if (adapter.profile === 'device') {
+      await capture('unhandled', { unhandled: true })
+      const { props } = (await flush(2))[1]
+      assert.equal(props.$handled, false)
+      assert.equal(props.$mechanism, 'exception')
+    }
+  }),
+  shared('C-ERR-2', '1.3 report', async ({ init, capture, flush, requests }) => {
+    await init()
+    await capture()
+    const [{ event, props }] = await flush()
+    assert.deepEqual(requests().flatMap(r => r.problems), [])
+    assert.ok(props.$mechanism)
+    for (const frame of handled(event, props)) {
+      if ('line' in frame) assert.ok(Number.isInteger(frame.line) && frame.line >= 1)
+      if ('column' in frame) assert.ok(Number.isInteger(frame.column) && frame.column >= 0)
+      if ('in_app' in frame) assert.equal(typeof frame.in_app, 'boolean')
+    }
+  }),
+  { ...check('C-NAT-4', 'native crash', async ({ init, screen, crash, flush, requests, events }) => {
+    await init()
+    await screen('Play')
+    await crash()
+    assert.ok(!events().some(e => e.event === '$error'))
+    await init()
+    const reports = (await flush()).filter(e => e.event === '$error')
+    assert.deepEqual(requests().flatMap(r => r.problems), [])
+    assert.equal(reports.length, 1)
+    const { $mechanism, $fatal, $handled, $screen_name, $frames, $modules } = reports[0].props
+    assert.equal($mechanism, 'signal')
+    assert.equal($fatal, true)
+    assert.equal($handled, false)
+    assert.equal($screen_name, 'Play')
+    assert.ok(Array.isArray($frames) && Array.isArray($modules))
+    assert.ok($frames.some(f => f.kind === 'native'))
+    const used = new Set($frames.filter(f => f.kind === 'native' || f.kind === 'dotnet').map(f => f.module))
+    assert.equal(used.size, $modules.length)
+  }, 'native_frames'), rules: ['C-NAT-2', 'C-NAT-4'] },
+]
+
 export const errors = [
+  ...additions.map(s => ({ ...s, minContract: '1.3' as const })),
   shared('C-ERR-1', 'error options', async ({ init, capture, flush }) => {
     await init({ capture_errors: true, environment: 'development', release: '1.2.3+4' })
     await capture()
@@ -13,13 +77,7 @@ export const errors = [
     await init()
     await capture()
     const [{ event, props }] = await flush()
-    assert.equal(event, '$error')
-    assert.equal(props.$error_message, 'failure')
-    assert.ok(props.$error_type && props.$environment && props.$platform)
-    assert.equal(props.$handled, true)
-    assert.equal(props.$fatal, false)
-    assert.ok(Array.isArray(props.$trail) && Array.isArray(props.$frames))
-    for (const frame of props.$frames) {
+    for (const frame of handled(event, props)) {
       // Native stacks may lack columns, anonymous frames may lack names.
       assert.ok(frame.file || frame.function)
       for (const field of ['line', 'column'])

@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createInterface } from 'node:readline'
 
@@ -7,6 +7,7 @@ const reply = value => console.log(JSON.stringify(value))
 const warn = warning => reply({ warning })
 const refused = new Set(['$error', '$timing', '$app_start', '$screen_load', '$web_vitals', '$hang', '$frame_stats', '$network_stats'])
 const idFile = join(process.env.DUCKPANEL_CONFORMANCE_STATE_DIR, 'anonymous')
+const crashFile = join(process.env.DUCKPANEL_CONFORMANCE_STATE_DIR, 'crash')
 const queue = []
 const timers = new Map()
 const trail = []
@@ -124,6 +125,11 @@ function command(call) {
       optedOut = options.opt_out_by_default ?? false
       if (existsSync(idFile)) distinct_id = readFileSync(idFile, 'utf8')
       else newIdentity()
+      if (existsSync(crashFile)) {
+        queue.push(JSON.parse(readFileSync(crashFile, 'utf8')))
+        unlinkSync(crashFile)
+        return flush()
+      }
       return
     case 'clock':
       clock += call.advance_ms
@@ -220,6 +226,16 @@ function command(call) {
       trail.push({ time: Date.now(), kind: 'screen', message: screen, data: {} })
       return
     }
+    case 'crash':
+      record('$error', {
+        $error_type: 'SIGABRT', $error_message: 'Aborted', $handled: false, $fatal: true,
+        $mechanism: 'signal', $screen_name: screen, $trail: trail.slice(),
+        $environment: options.environment ?? 'production', $release: options.release,
+        $frames: ['0x100010', '0x100020'].map(addr => ({ kind: 'native', addr, module: 0 })),
+        $modules: [{ name: 'libreference.so', base: '0x100000', debug_id: 'a'.repeat(40), arch: 'arm64' }],
+      })
+      writeFileSync(crashFile, JSON.stringify(queue.pop()))
+      return
     case 'capture_error':
       return record('$error', {
         ...registered, $error_type: 'Error', $error_message: call.message, $handled: !call.unhandled,
@@ -252,6 +268,7 @@ for await (const line of createInterface({ input: process.stdin })) {
   const call = JSON.parse(line)
   try {
     reply({ id: call.id, ok: true, value: (await command(call)) ?? null })
+    if (call.cmd === 'crash') process.kill(process.pid, 'SIGABRT')
     if (call.cmd === 'close') break
   } catch (error) {
     reply({ id: call.id, ok: false, error: error.message })

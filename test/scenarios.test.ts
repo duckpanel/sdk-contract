@@ -7,7 +7,7 @@ test('scenarios cite existing rules and cover every non-native MUST', () => {
   const spec = readFileSync('SPEC.md', 'utf8')
   const rules = new Map([...spec.matchAll(/^\| (C-[A-Z]+-\d+) \| (MUST|SHOULD|MAY) \|/gm)]
     .map(([, id, level]) => [id, level] as const))
-  expect(rules.size).toBe(79)
+  expect(rules.size).toBe(83)
   const cited = new Set<string>()
   for (const scenario of scenarios) {
     expect(scenario.rules.length).toBeGreaterThan(0)
@@ -46,7 +46,7 @@ test('fixed conversions send the eight raw cases and reject a capped answer', as
 test('server scenarios cover server and shared rules only', () => {
   const expected = new Set<string>()
   for (const [family, ids] of Object.entries({
-    TIME: [3], END: [1, 2, 3], API: [2, 3, 4, 5], WIRE: [1, 2, 3, 4], BATCH: [1, 2, 3, 4], RETRY: [1, 2, 3],
+    NAT: [1, 2, 3], TIME: [3], END: [1, 2, 3], API: [2, 3, 4, 5], WIRE: [1, 2, 3, 4], BATCH: [1, 2, 3, 4], RETRY: [1, 2, 3],
     ID: [2], TTL: [1, 2, 3, 4, 5, 6], ERR: [1, 2, 3, 4], PLAT: [2, 3, 4, 10, 14],
   })) for (const id of ids) expected.add(`C-${family}-${id}`)
   const cited = new Set(scenarios.filter(s => s.profiles?.includes('server')).flatMap(s => s.rules))
@@ -105,4 +105,28 @@ test('performance scenarios are for 1.3 devices', () => {
     expect(scenario?.minContract, id).toBe('1.3')
     expect(scenario?.profiles ?? ['device']).toEqual(['device'])
   }
+})
+
+test('new error scenarios require 1.3', () => {
+  for (const id of ['frame kinds', 'mechanism', '1.3 report', 'native crash'])
+    expect(scenarios.find(s => s.id === id)?.minContract, id).toBe('1.3')
+})
+
+test('only the 1.3 report checks frame position bases', async () => {
+  const frame = { file: 'app', line: 1, column: 0 }
+  const props = {
+    $error_type: 'Error', $error_message: 'failure', $platform: 'web', $environment: 'production',
+    $handled: true, $fatal: false, $mechanism: 'exception', $trail: [], $frames: [frame],
+  }
+  const run = (id: string) => scenarios.find(s => s.id === id)!.run({
+    adapter: { hello: { contract: '1.3' }, async send() {} },
+    server: { requests: () => [{ problems: [], body: { events: [{ event: '$error', props }] } }] },
+  } as unknown as Parameters<typeof scenarios[number]['run']>[0])
+  await run('1.3 report')
+  frame.column = -1
+  await run('handled report')
+  await expect(run('1.3 report')).rejects.toThrow()
+  frame.column = 0
+  frame.line = 0
+  await expect(run('1.3 report')).rejects.toThrow()
 })

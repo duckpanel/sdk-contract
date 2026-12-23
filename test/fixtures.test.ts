@@ -71,3 +71,30 @@ test('server timings carry C-SRV-5 runtime properties', () => {
   Object.assign(timing.props, { $platform: 'server', $runtime: 'node', $runtime_version: '24' })
   expect(validateBatch(body, url)).toEqual([])
 })
+
+function reportProblems(props: object) {
+  const { body, url } = request()
+  Object.assign(body.events[0], { event: '$error', props })
+  return validateBatch(body, url)
+}
+
+const modules = (count: number, size = 12) => Array(count).fill({ name: 'x'.repeat(size) })
+test.each([
+  { $modules: modules(51) },
+  { $modules: modules(1, 600) },
+  { $modules: modules(40, 450) },
+  { $attachments: Array(5).fill({ id: 'a', kind: 'log', bytes: 1 }) },
+  { $frames: [{ kind: 'wasm' }] },
+  { $frames: [{ kind: 'native', addr: '123', module: 0 }], $modules: modules(1) },
+  { $frames: [{ kind: 'native', addr: '0x123', module: 3 }], $modules: modules(1) },
+  { $frames: [{ kind: 'dotnet', module: 0, token: 1, il: -1 }], $modules: modules(1) },
+  { $mechanism: 'panic' },
+  { $probable: 1 },
+  { $screen_name: 'x'.repeat(201) },
+])('rejects invalid report %#', props => {
+  expect(reportProblems(props)).toHaveLength(1)
+})
+
+test('allows 12 KiB of modules and legacy missing positions', () => {
+  expect(reportProblems({ $modules: modules(30, 400), $frames: [{ line: -1, column: -1 }] })).toEqual([])
+})

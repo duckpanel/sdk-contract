@@ -162,7 +162,7 @@ function report(message, context, props) {
     text += char
   }
   let error = {
-    $error_type: 'Error', $error_message: text, $handled: true, $fatal: false,
+    $error_type: 'Error', $error_message: text, $handled: true, $fatal: false, $mechanism: 'exception',
     $trail: [], $frames: [], $environment: options.environment ?? 'production',
     $release: options.release, $context: typeof context === 'object' ? context : undefined,
   }

@@ -12,7 +12,11 @@ function tooDeep(value: unknown, remaining = 3): boolean {
     (!remaining || Object.values(value).some(child => tooDeep(child, remaining - 1)))
 }
 
-function property(name: string, value: unknown, report: boolean): string | undefined {
+function natural(value: unknown): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0
+}
+
+function property(name: string, value: unknown, report: Fields | undefined): string | undefined {
   if (report) {
     switch (name) {
       case '$context':
@@ -23,7 +27,32 @@ function property(name: string, value: unknown, report: boolean): string | undef
         if (!Array.isArray(value) || value.length > 100) return 'expected up to 100 frames'
         if (value.some(frame => !object(frame) || Object.values(frame).some(field =>
           typeof field === 'string' && Buffer.byteLength(field) > 1024))) return 'invalid frame or field over 1024 bytes'
+        for (const frame of value) {
+          if (frame.kind === undefined || frame.kind === 'text') continue
+          if (frame.kind !== 'native' && frame.kind !== 'dotnet') return 'unknown frame kind'
+          if (!natural(frame.module) || !Array.isArray(report.$modules) || frame.module >= report.$modules.length)
+            return 'invalid module index'
+          if (frame.kind === 'native') {
+            if (typeof frame.addr !== 'string' || !/^0x[0-9a-f]{1,16}$/.test(frame.addr)) return 'invalid address'
+          } else if (!natural(frame.token) || !natural(frame.il)) return 'invalid dotnet frame'
+        }
         return
+      case '$modules':
+        if (!Array.isArray(value) || value.length > 50 || bytes(value) > 16384 ||
+          value.some(m => !object(m) || typeof m.name !== 'string' || bytes(m) > 512)) return 'invalid modules'
+        return
+      case '$attachments':
+        if (!Array.isArray(value) || value.length > 4 || bytes(value) > 1024 ||
+          value.some(a => !object(a) || typeof a.id !== 'string' || !natural(a.bytes) ||
+            (a.kind !== 'screenshot' && a.kind !== 'log'))) return 'invalid attachments'
+        return
+      case '$mechanism':
+        if (!['exception', 'signal', 'hang', 'anr', 'oom', 'exit'].some(m => m === value)) return 'invalid mechanism'
+        return
+      case '$probable':
+        return typeof value === 'boolean' ? undefined : 'expected boolean'
+      case '$screen_name':
+        return typeof value === 'string' && [...value].length <= 200 ? undefined : 'invalid screen name'
       case '$trail':
         if (!Array.isArray(value) || value.length > 100) return 'expected up to 100 crumbs'
         if (value.some(crumb => !object(crumb) || bytes(crumb) > 2048 ||
@@ -116,7 +145,7 @@ export function validateBatch(body: unknown, url: string): string[] {
     if (typeof event === 'string' && Object.hasOwn(performanceFields, event)) performance(event, props, fail)
     if (event === '$error' && bytes(props) > 65536) fail('report exceeds 64 KiB')
     for (const [name, value] of Object.entries(props)) {
-      const why = property(name, value, event === '$error')
+      const why = property(name, value, event === '$error' ? props : undefined)
       if (why) fail(`${name}: ${why}`)
     }
   })
