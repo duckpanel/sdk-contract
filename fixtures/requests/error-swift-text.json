@@ -1,0 +1,45 @@
+{
+  "_url": "/v1/batch?key=test",
+  "batch_id": "a3cb242b-40c3-4cb1-8fcd-d71f205496f2",
+  "sdk": {
+    "name": "swift",
+    "version": "1.0.0"
+  },
+  "events": [
+    {
+      "event": "$error",
+      "time": 1773100800000,
+      "distinct_id": "user-1",
+      "props": {
+        "$platform": "macos",
+        "$os": "macos",
+        "$session_id": "session-1",
+        "$error_type": "NSInvalidArgumentException",
+        "$error_message": "Load failed",
+        "$frames": [
+          {
+            "kind": "text",
+            "function": "probe.fail()",
+            "in_app": true
+          },
+          {
+            "kind": "text",
+            "function": "probe.load()",
+            "in_app": true
+          },
+          {
+            "kind": "text",
+            "function": "probe.start()",
+            "in_app": true
+          }
+        ],
+        "$trail": [],
+        "$handled": false,
+        "$fatal": false,
+        "$environment": "production",
+        "$mechanism": "exception"
+      }
+    }
+  ],
+  "_source": "captured: Swift 6.3.3, macOS/arm64, Thread.callStackSymbols at NSException creation"
+}

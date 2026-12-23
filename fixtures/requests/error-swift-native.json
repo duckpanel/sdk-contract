@@ -1,0 +1,62 @@
+{
+  "_url": "/v1/batch?key=test",
+  "batch_id": "48d1e950-ee43-4487-a795-8542657e4d87",
+  "sdk": {
+    "name": "swift",
+    "version": "1.0.0"
+  },
+  "events": [
+    {
+      "event": "$error",
+      "time": 1773100800000,
+      "distinct_id": "user-1",
+      "props": {
+        "$platform": "macos",
+        "$os": "macos",
+        "$session_id": "session-1",
+        "$error_type": "SIGSEGV",
+        "$error_message": "Invalid memory access",
+        "$frames": [
+          {
+            "kind": "native",
+            "addr": "0x1028c0e20",
+            "module": 0,
+            "in_app": true
+          },
+          {
+            "kind": "native",
+            "addr": "0x1028c1224",
+            "module": 0,
+            "in_app": true
+          },
+          {
+            "kind": "native",
+            "addr": "0x1028c0d5c",
+            "module": 0,
+            "in_app": true
+          },
+          {
+            "kind": "native",
+            "addr": "0x1028c0d44",
+            "module": 0,
+            "in_app": true
+          }
+        ],
+        "$trail": [],
+        "$handled": false,
+        "$fatal": true,
+        "$environment": "production",
+        "$mechanism": "signal",
+        "$modules": [
+          {
+            "name": "probe",
+            "base": "0x1028c0000",
+            "debug_id": "e4315195-d58e-3d30-a05b-eb0a01f254d7",
+            "arch": "arm64"
+          }
+        ]
+      }
+    }
+  ],
+  "_source": "captured: Swift 6.3.3, macOS/arm64, Thread.callStackSymbols addresses, nm slide and dwarfdump UUID"
+}

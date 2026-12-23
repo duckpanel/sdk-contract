@@ -1,0 +1,56 @@
+{
+  "_url": "/v1/batch?key=test",
+  "batch_id": "14e4c6ca-b26b-4f1c-8331-87dda985dca5",
+  "sdk": {
+    "name": "rust",
+    "version": "1.0.0"
+  },
+  "events": [
+    {
+      "event": "$error",
+      "time": 1773100800000,
+      "distinct_id": "user-1",
+      "props": {
+        "$platform": "macos",
+        "$os": "macos",
+        "$session_id": "session-1",
+        "$error_type": "SIGSEGV",
+        "$error_message": "Invalid memory access",
+        "$frames": [
+          {
+            "kind": "native",
+            "addr": "0x104040a5c",
+            "module": 0,
+            "in_app": true
+          },
+          {
+            "kind": "native",
+            "addr": "0x104040ac0",
+            "module": 0,
+            "in_app": true
+          },
+          {
+            "kind": "native",
+            "addr": "0x104040ad4",
+            "module": 0,
+            "in_app": true
+          }
+        ],
+        "$trail": [],
+        "$handled": false,
+        "$fatal": true,
+        "$environment": "production",
+        "$mechanism": "signal",
+        "$modules": [
+          {
+            "name": "stripped",
+            "base": "0x104040000",
+            "debug_id": "d0ab1167-4324-31be-bbfd-ecb74d17fb9a",
+            "arch": "arm64"
+          }
+        ]
+      }
+    }
+  ],
+  "_source": "captured: rustc 1.99.1, macOS/arm64, stripped executable, libc backtrace, dyld header and dwarfdump UUID"
+}

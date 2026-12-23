@@ -1,0 +1,54 @@
+{
+  "_url": "/v1/batch?key=test",
+  "batch_id": "34e1dd73-616e-4938-ad23-c277c97df69f",
+  "sdk": {
+    "name": "elixir",
+    "version": "1.0.0"
+  },
+  "events": [
+    {
+      "event": "$error",
+      "time": 1773100800000,
+      "distinct_id": "user-1",
+      "props": {
+        "$platform": "macos",
+        "$os": "macos",
+        "$session_id": "session-1",
+        "$error_type": "RuntimeError",
+        "$error_message": "Load failed",
+        "$frames": [
+          {
+            "kind": "text",
+            "function": "Probe.fail/0",
+            "in_app": true,
+            "file": "/app/main.exs",
+            "line": 2
+          },
+          {
+            "kind": "text",
+            "function": "Probe.load/0",
+            "in_app": true,
+            "file": "/app/main.exs",
+            "line": 3
+          },
+          {
+            "kind": "text",
+            "function": "Probe.start/0",
+            "in_app": true,
+            "file": "/app/main.exs",
+            "line": 4
+          }
+        ],
+        "$trail": [],
+        "$handled": false,
+        "$fatal": false,
+        "$environment": "production",
+        "$mechanism": "exception"
+      }
+    }
+  ],
+  "_source": "captured: Elixir 1.20.5 on OTP 29, macOS/arm64, runtime raise with __STACKTRACE__ reporting lines only, no columns",
+  "_position": {
+    "line": 2
+  }
+}

@@ -1,0 +1,56 @@
+{
+  "_url": "/v1/batch?key=test",
+  "batch_id": "d53f16e2-4063-4c74-8b54-29822c0eb57e",
+  "sdk": {
+    "name": "react-native",
+    "version": "1.0.0"
+  },
+  "events": [
+    {
+      "event": "$error",
+      "time": 1773100800000,
+      "distinct_id": "user-1",
+      "props": {
+        "$platform": "android",
+        "$os": "android",
+        "$session_id": "session-1",
+        "$error_type": "SIGSEGV",
+        "$error_message": "Invalid memory access",
+        "$frames": [
+          {
+            "kind": "native",
+            "addr": "0x710000213c",
+            "module": 0,
+            "in_app": true
+          },
+          {
+            "kind": "native",
+            "addr": "0x71000036a0",
+            "module": 0,
+            "in_app": true
+          },
+          {
+            "kind": "native",
+            "addr": "0x7100004138",
+            "module": 0,
+            "in_app": true
+          }
+        ],
+        "$trail": [],
+        "$handled": false,
+        "$fatal": true,
+        "$environment": "production",
+        "$mechanism": "signal",
+        "$modules": [
+          {
+            "name": "libappmodules.so",
+            "base": "0x7100000000",
+            "debug_id": "c5e0393a7ecb4deaab27471b182bcdaa",
+            "arch": "arm64"
+          }
+        ]
+      }
+    }
+  ],
+  "_source": "constructed: Android C++ crash in a React Native module; replace with a captured stack in the family's crash plan"
+}

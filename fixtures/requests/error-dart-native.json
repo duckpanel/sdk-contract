@@ -1,0 +1,74 @@
+{
+  "_url": "/v1/batch?key=test",
+  "batch_id": "9a19f9fd-756e-432f-b40c-910365dcaf00",
+  "sdk": {
+    "name": "dart",
+    "version": "1.0.0"
+  },
+  "events": [
+    {
+      "event": "$error",
+      "time": 1773100800000,
+      "distinct_id": "user-1",
+      "props": {
+        "$platform": "macos",
+        "$os": "macos",
+        "$session_id": "session-1",
+        "$error_type": "Exception",
+        "$error_message": "Load failed",
+        "$frames": [
+          {
+            "kind": "native",
+            "addr": "0x100e6a643",
+            "module": 0,
+            "in_app": true
+          },
+          {
+            "kind": "native",
+            "addr": "0x100e6a60f",
+            "module": 0,
+            "in_app": true
+          },
+          {
+            "kind": "native",
+            "addr": "0x100e7382f",
+            "module": 0,
+            "in_app": true
+          },
+          {
+            "kind": "native",
+            "addr": "0x100e6aa8b",
+            "module": 0,
+            "in_app": true
+          },
+          {
+            "kind": "native",
+            "addr": "0x100e731ff",
+            "module": 0,
+            "in_app": true
+          },
+          {
+            "kind": "native",
+            "addr": "0x100e6c383",
+            "module": 0,
+            "in_app": true
+          }
+        ],
+        "$trail": [],
+        "$handled": false,
+        "$fatal": false,
+        "$environment": "production",
+        "$mechanism": "exception",
+        "$modules": [
+          {
+            "name": "main.exe",
+            "base": "0x100e34000",
+            "debug_id": "546f62c028b3f198c82b138d85693333",
+            "arch": "arm64"
+          }
+        ]
+      }
+    }
+  ],
+  "_source": "captured: Dart 3.14.0, macOS/arm64, dart compile exe -S, isolate DSO base and snapshot build id"
+}

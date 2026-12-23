@@ -4,13 +4,20 @@ import { validateBatch } from '../src/wire.js'
 
 const dir = 'fixtures/requests/'
 function request(file = 'plain.json') {
-  const { _url, ...body } = JSON.parse(readFileSync(dir + file, 'utf8'))
-  return { url: _url, body }
+  const { _url, _source, _position, ...body } = JSON.parse(readFileSync(dir + file, 'utf8'))
+  return { url: _url, source: _source, position: _position, body }
 }
 
 for (const file of readdirSync(dir).filter(name => name.endsWith('.json'))) {
   test(file, () => {
+    expect(readFileSync(dir + file, 'utf8')).not.toMatch(/\/(Users|home)\//)
     const { body, url } = request(file)
+    for (const event of body.events) {
+      for (const frame of event.props?.$frames ?? []) {
+        if (frame.line !== undefined) expect(frame.line).toBeGreaterThanOrEqual(1)
+        if (frame.column !== undefined) expect(frame.column).toBeGreaterThanOrEqual(0)
+      }
+    }
     expect(validateBatch(body, url)).toEqual([])
   })
 }
@@ -97,4 +104,39 @@ test.each([
 
 test('allows 12 KiB of modules and legacy missing positions', () => {
   expect(reportProblems({ $modules: modules(30, 400), $frames: [{ line: -1, column: -1 }] })).toEqual([])
+})
+
+const positioned = ['js-text', 'dotnet-text', 'dart-text', 'rust-text', 'python-text', 'elixir-text']
+test.each([
+  ...positioned, 'react-native-text', 'react-native-native', 'kotlin-text', 'kotlin-native',
+  'swift-native', 'swift-text', 'dotnet-dotnet', 'unity-dotnet', 'unity-native', 'unity-text',
+  'dart-native', 'rust-native', 'go-text', 'ruby-text', 'php-text', 'godot-text', 'defold-text', 'defold-native',
+])('error stack for %s', name => {
+  const { source, position, body } = request(`error-${name}.json`)
+  expect(source).toMatch(/^(captured|constructed): .+/)
+  expect(body.events).toHaveLength(1)
+  const { event, props } = body.events[0]
+  expect(event).toBe('$error')
+  expect(props.$mechanism).toBeDefined()
+  const frames = props.$frames
+  expect(frames.length).toBeGreaterThanOrEqual(3)
+  expect(frames.length).toBeLessThanOrEqual(20)
+  expect(frames.map((f: { kind?: string }) => f.kind ?? 'text')).toContain(name.split('-').pop())
+  for (const frame of frames) {
+    if (frame.kind === 'native' || frame.kind === 'dotnet') {
+      expect(props.$modules[frame.module]).toBeDefined()
+    }
+  }
+  if (positioned.includes(name)) {
+    expect(position.line).toBeGreaterThanOrEqual(1)
+    const first = frames.find((f: { in_app: boolean }) => f.in_app)
+    expect(first.line).toBe(position.line)
+    if (position.column !== undefined) {
+      expect(position.column).toBeGreaterThanOrEqual(1)
+      expect(first.column).toBe(position.column - 1)
+    } else {
+      expect(name).toBe('elixir-text')
+      expect(first.column).toBeUndefined()
+    }
+  }
 })

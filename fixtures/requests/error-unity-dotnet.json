@@ -1,0 +1,58 @@
+{
+  "_url": "/v1/batch?key=test",
+  "batch_id": "5ad1c019-b370-4ebf-814e-6d24cf21914a",
+  "sdk": {
+    "name": "unity",
+    "version": "1.0.0"
+  },
+  "events": [
+    {
+      "event": "$error",
+      "time": 1773100800000,
+      "distinct_id": "user-1",
+      "props": {
+        "$platform": "android",
+        "$os": "android",
+        "$session_id": "session-1",
+        "$error_type": "System.Exception",
+        "$error_message": "Load failed",
+        "$frames": [
+          {
+            "kind": "dotnet",
+            "module": 0,
+            "token": 100663297,
+            "il": 23,
+            "in_app": true
+          },
+          {
+            "kind": "dotnet",
+            "module": 0,
+            "token": 100663298,
+            "il": 6,
+            "in_app": true
+          },
+          {
+            "kind": "dotnet",
+            "module": 0,
+            "token": 100663299,
+            "il": 12,
+            "in_app": true
+          }
+        ],
+        "$trail": [],
+        "$handled": false,
+        "$fatal": false,
+        "$environment": "production",
+        "$mechanism": "exception",
+        "$modules": [
+          {
+            "name": "Assembly-CSharp.dll",
+            "debug_id": "61bfe1b6-ec19-4238-a6ad-5eba342e6d8d-ae079e2c",
+            "arch": "arm64"
+          }
+        ]
+      }
+    }
+  ],
+  "_source": "constructed: Unity Mono metadata tokens and IL offsets; replace with a captured stack in the family's crash plan"
+}

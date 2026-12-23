@@ -1,0 +1,58 @@
+{
+  "_url": "/v1/batch?key=test",
+  "batch_id": "0117cb41-00ed-49c7-9a68-50dec8c06ae0",
+  "sdk": {
+    "name": "dotnet",
+    "version": "1.0.0"
+  },
+  "events": [
+    {
+      "event": "$error",
+      "time": 1773100800000,
+      "distinct_id": "user-1",
+      "props": {
+        "$platform": "macos",
+        "$os": "macos",
+        "$session_id": "session-1",
+        "$error_type": "System.Exception",
+        "$error_message": "Load failed",
+        "$frames": [
+          {
+            "kind": "dotnet",
+            "module": 0,
+            "token": 100663297,
+            "il": 11,
+            "in_app": true
+          },
+          {
+            "kind": "dotnet",
+            "module": 0,
+            "token": 100663298,
+            "il": 1,
+            "in_app": true
+          },
+          {
+            "kind": "dotnet",
+            "module": 0,
+            "token": 100663299,
+            "il": 2,
+            "in_app": true
+          }
+        ],
+        "$trail": [],
+        "$handled": false,
+        "$fatal": false,
+        "$environment": "production",
+        "$mechanism": "exception",
+        "$modules": [
+          {
+            "name": "Probe.dll",
+            "debug_id": "ca622ae9-c4d2-4f15-a7f0-07dae0e03e13-ef3ae6e9",
+            "arch": "arm64"
+          }
+        ]
+      }
+    }
+  ],
+  "_source": "captured: .NET SDK 11.0.101, macOS/arm64, MetadataToken, GetILOffset and portable PDB BlobContentId"
+}

@@ -1,0 +1,45 @@
+{
+  "_url": "/v1/batch?key=test",
+  "batch_id": "889a27a7-7f8f-43de-a36f-79e5655a6397",
+  "sdk": {
+    "name": "unity",
+    "version": "1.0.0"
+  },
+  "events": [
+    {
+      "event": "$error",
+      "time": 1773100800000,
+      "distinct_id": "user-1",
+      "props": {
+        "$platform": "android",
+        "$os": "android",
+        "$session_id": "session-1",
+        "$error_type": "System.Exception",
+        "$error_message": "Load failed",
+        "$frames": [
+          {
+            "kind": "text",
+            "function": "Inventory.Load()",
+            "in_app": true
+          },
+          {
+            "kind": "text",
+            "function": "Inventory.Open()",
+            "in_app": true
+          },
+          {
+            "kind": "text",
+            "function": "Menu.Start()",
+            "in_app": true
+          }
+        ],
+        "$trail": [],
+        "$handled": false,
+        "$fatal": false,
+        "$environment": "production",
+        "$mechanism": "exception"
+      }
+    }
+  ],
+  "_source": "constructed: Unity log callback without source lines; replace with a captured stack in the family's crash plan"
+}

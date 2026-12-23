@@ -1,0 +1,51 @@
+{
+  "_url": "/v1/batch?key=test",
+  "batch_id": "8549fa98-a30a-4578-8120-106cec09f4cf",
+  "sdk": {
+    "name": "go",
+    "version": "1.0.0"
+  },
+  "events": [
+    {
+      "event": "$error",
+      "time": 1773100800000,
+      "distinct_id": "user-1",
+      "props": {
+        "$platform": "macos",
+        "$os": "macos",
+        "$session_id": "session-1",
+        "$error_type": "panic",
+        "$error_message": "Load failed",
+        "$frames": [
+          {
+            "kind": "text",
+            "function": "main.fail",
+            "in_app": true,
+            "file": "/app/main.go",
+            "line": 2
+          },
+          {
+            "kind": "text",
+            "function": "main.load",
+            "in_app": true,
+            "file": "/app/main.go",
+            "line": 3
+          },
+          {
+            "kind": "text",
+            "function": "main.main",
+            "in_app": true,
+            "file": "/app/main.go",
+            "line": 4
+          }
+        ],
+        "$trail": [],
+        "$handled": false,
+        "$fatal": false,
+        "$environment": "production",
+        "$mechanism": "exception"
+      }
+    }
+  ],
+  "_source": "captured: Go 1.27.4, macOS/arm64, panic with inlining disabled"
+}

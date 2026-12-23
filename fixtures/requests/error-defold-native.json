@@ -1,0 +1,54 @@
+{
+  "_url": "/v1/batch?key=test",
+  "batch_id": "d01a3996-5ee6-4506-9829-c82d62336a8d",
+  "sdk": {
+    "name": "defold",
+    "version": "1.0.0"
+  },
+  "events": [
+    {
+      "event": "$error",
+      "time": 1773100800000,
+      "distinct_id": "user-1",
+      "props": {
+        "$platform": "android",
+        "$os": "android",
+        "$session_id": "session-1",
+        "$error_type": "SIGSEGV",
+        "$error_message": "Invalid memory access",
+        "$frames": [
+          {
+            "kind": "native",
+            "addr": "0x710300213c",
+            "module": 0,
+            "in_app": true
+          },
+          {
+            "kind": "native",
+            "addr": "0x71030036a0",
+            "module": 0,
+            "in_app": true
+          },
+          {
+            "kind": "native",
+            "addr": "0x7103004138",
+            "module": 0,
+            "in_app": true
+          }
+        ],
+        "$trail": [],
+        "$handled": false,
+        "$fatal": true,
+        "$environment": "production",
+        "$mechanism": "signal",
+        "$modules": [
+          {
+            "name": "libgame.so",
+            "base": "0x7103000000"
+          }
+        ]
+      }
+    }
+  ],
+  "_source": "constructed: Defold crash.get_modules and backtrace; replace with a captured stack in the family's crash plan"
+}

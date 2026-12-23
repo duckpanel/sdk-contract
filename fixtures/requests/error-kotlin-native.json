@@ -1,0 +1,56 @@
+{
+  "_url": "/v1/batch?key=test",
+  "batch_id": "baadadfd-7489-48c4-8de8-728cb314d686",
+  "sdk": {
+    "name": "kotlin",
+    "version": "1.0.0"
+  },
+  "events": [
+    {
+      "event": "$error",
+      "time": 1773100800000,
+      "distinct_id": "user-1",
+      "props": {
+        "$platform": "android",
+        "$os": "android",
+        "$session_id": "session-1",
+        "$error_type": "SIGSEGV",
+        "$error_message": "Invalid memory access",
+        "$frames": [
+          {
+            "kind": "native",
+            "addr": "0x710100213c",
+            "module": 0,
+            "in_app": true
+          },
+          {
+            "kind": "native",
+            "addr": "0x71010036a0",
+            "module": 0,
+            "in_app": true
+          },
+          {
+            "kind": "native",
+            "addr": "0x7101004138",
+            "module": 0,
+            "in_app": true
+          }
+        ],
+        "$trail": [],
+        "$handled": false,
+        "$fatal": true,
+        "$environment": "production",
+        "$mechanism": "signal",
+        "$modules": [
+          {
+            "name": "libapp.so",
+            "base": "0x7101000000",
+            "debug_id": "95d06161067d454cbbaa1f3a958227a0",
+            "arch": "arm64"
+          }
+        ]
+      }
+    }
+  ],
+  "_source": "constructed: Android NDK tombstone with rebased PCs; replace with a captured stack in the family's crash plan"
+}

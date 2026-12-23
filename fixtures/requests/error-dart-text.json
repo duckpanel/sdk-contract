@@ -1,0 +1,58 @@
+{
+  "_url": "/v1/batch?key=test",
+  "batch_id": "8487207f-9747-4193-9645-d32971df3c07",
+  "sdk": {
+    "name": "dart",
+    "version": "1.0.0"
+  },
+  "events": [
+    {
+      "event": "$error",
+      "time": 1773100800000,
+      "distinct_id": "user-1",
+      "props": {
+        "$platform": "macos",
+        "$os": "macos",
+        "$session_id": "session-1",
+        "$error_type": "Exception",
+        "$error_message": "Load failed",
+        "$frames": [
+          {
+            "kind": "text",
+            "function": "fail",
+            "in_app": true,
+            "file": "/app/main.dart",
+            "line": 1,
+            "column": 13
+          },
+          {
+            "kind": "text",
+            "function": "load",
+            "in_app": true,
+            "file": "/app/main.dart",
+            "line": 2,
+            "column": 13
+          },
+          {
+            "kind": "text",
+            "function": "main",
+            "in_app": true,
+            "file": "/app/main.dart",
+            "line": 3,
+            "column": 13
+          }
+        ],
+        "$trail": [],
+        "$handled": false,
+        "$fatal": false,
+        "$environment": "production",
+        "$mechanism": "exception"
+      }
+    }
+  ],
+  "_source": "captured: Dart 3.14.0, macOS/arm64, unhandled exception trace",
+  "_position": {
+    "line": 1,
+    "column": 14
+  }
+}

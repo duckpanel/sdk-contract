@@ -1,0 +1,58 @@
+{
+  "_url": "/v1/batch?key=test",
+  "batch_id": "bb6079bb-5f9e-45de-8eed-f070a0afa769",
+  "sdk": {
+    "name": "dotnet",
+    "version": "1.0.0"
+  },
+  "events": [
+    {
+      "event": "$error",
+      "time": 1773100800000,
+      "distinct_id": "user-1",
+      "props": {
+        "$platform": "macos",
+        "$os": "macos",
+        "$session_id": "session-1",
+        "$error_type": "System.Exception",
+        "$error_message": "Load failed",
+        "$frames": [
+          {
+            "kind": "text",
+            "function": "Probe.Fail",
+            "in_app": true,
+            "file": "/app/Program.cs",
+            "line": 6,
+            "column": 21
+          },
+          {
+            "kind": "text",
+            "function": "Probe.Load",
+            "in_app": true,
+            "file": "/app/Program.cs",
+            "line": 7,
+            "column": 21
+          },
+          {
+            "kind": "text",
+            "function": "Probe.Main",
+            "in_app": true,
+            "file": "/app/Program.cs",
+            "line": 9,
+            "column": 7
+          }
+        ],
+        "$trail": [],
+        "$handled": false,
+        "$fatal": false,
+        "$environment": "production",
+        "$mechanism": "exception"
+      }
+    }
+  ],
+  "_source": "captured: .NET SDK 11.0.101, macOS/arm64, StackTrace with portable PDB",
+  "_position": {
+    "line": 6,
+    "column": 22
+  }
+}
