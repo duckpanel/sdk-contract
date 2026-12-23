@@ -65,7 +65,7 @@ server. A server client meets the server rules and the shared rules listed in
 | ID | Level | Behaviour | Source |
 |---|---|---|---|
 | C-OPT-1 | MUST | Save explicit in and out choices across restarts. Only when never chosen use opt_out_by_default (default false). Query returns the effective state. On an opted-out start wipe saved work before any startup send. | 10b |
-| C-OPT-2 | MUST | On opt_out immediately clear queue, outbox, drop count, pending reports and all breadcrumb trails in memory and storage. Never request server deletion. From contract 1.3 it also drops running timers and an open summary window. | 10b |
+| C-OPT-2 | MUST | On opt_out immediately clear queue, outbox, drop count, pending reports and all breadcrumb trails in memory and storage. Never request server deletion. From contract 1.3 it also discards running timers and an open summary window, sending neither. | 10b |
 | C-OPT-3 | MUST | While out silently ignore track, identify, register, user updates, internal events and all errors before hooks or rate limiting. Keep reset and local ID access working. | 10b |
 | C-OPT-4 | MUST | Stop all sends including timers, flush and beacons. An already started request may finish but cannot retry. Recheck pending work before each send even across rapid out/in transitions. | 10b |
 | C-OPT-5 | MUST | On opt_in keep the current ID, clear trails again and restore no discarded work. React Native re-registers device properties. | 10b |
