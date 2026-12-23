@@ -65,7 +65,7 @@ server. A server client meets the server rules and the shared rules listed in
 | ID | Level | Behaviour | Source |
 |---|---|---|---|
 | C-OPT-1 | MUST | Save explicit in and out choices across restarts. Only when never chosen use opt_out_by_default (default false). Query returns the effective state. On an opted-out start wipe saved work before any startup send. | 10b |
-| C-OPT-2 | MUST | On opt_out immediately clear queue, outbox, drop count, pending reports and all breadcrumb trails in memory and storage. Never request server deletion. | 10b |
+| C-OPT-2 | MUST | On opt_out immediately clear queue, outbox, drop count, pending reports and all breadcrumb trails in memory and storage. Never request server deletion. From contract 1.3 it also drops running timers and an open summary window. | 10b |
 | C-OPT-3 | MUST | While out silently ignore track, identify, register, user updates, internal events and all errors before hooks or rate limiting. Keep reset and local ID access working. | 10b |
 | C-OPT-4 | MUST | Stop all sends including timers, flush and beacons. An already started request may finish but cannot retry. Recheck pending work before each send even across rapid out/in transitions. | 10b |
 | C-OPT-5 | MUST | On opt_in keep the current ID, clear trails again and restore no discarded work. React Native re-registers device properties. | 10b |
@@ -120,7 +120,7 @@ duckpanel: ttl must be { months, weeks, days } in whole numbers, adding up to 1 
 
 ## Performance
 
-Performance events are `$timing` and the six automatic events below. Summary events are `$frame_stats` and `$network_stats`. Durations are whole milliseconds, rounded to the nearest. The summary window is 60,000 ms. It is a contract constant: changing it is a new contract version.
+Performance events are `$timing` and the six automatic events below. Summary events are `$frame_stats` and `$network_stats`. Durations are whole milliseconds, rounded to the nearest. A half rounds up, for every value this contract rounds. The summary window is 60,000 ms. It is a contract constant: changing it is a new contract version.
 
 | Event | Capability | Sent | Fields | Limits |
 |---|---|---|---|---|
@@ -194,7 +194,7 @@ A screenshot or a device log can be attached to an error report. The device list
 | C-SRV-8 | MUST | With `per_request`, send pending work at the end of each request without delaying the response: on Workers via `ctx.waitUntil`, in PHP after the response has been sent. Work still unsent stays queued, in memory or in a locked spool file where memory does not outlive the request, and is sent at a later request's end once its retry delay has passed. | contract 1.1 |
 | C-SRV-9 | MUST | Apply C-ERR-1 to C-ERR-4 to captured errors. Send $trail as an empty array. Default environment to production unless set. Keep automatic error hooks off unless `capture_errors` is true. When on, chain existing handlers and keep the runtime's crash behaviour. From contract 1.3 the hooks leave interrupts and requested exits alone, as C-PLAT-11 says. Where the runtime has no global hook (Go), `capture_errors` is served by C-PLAT-11's catch-all, which on a server reports $fatal false: the panic may still be recovered further up, as net/http does for a handler's panic. | contract 1.1 |
 | C-SRV-10 | MAY | track accepts an explicit time in Unix milliseconds in its options for imports. Without it use the server clock. | contract 1.1 |
-| C-SRV-11 | MUST | time(name, distinct_id) returns a timer handle, and the handle's end(props) sends `$timing` for that distinct_id, with `$name`, `$duration_ms` (the elapsed whole milliseconds) and the caller's properties. C-SRV-3 applies to the distinct_id and C-TIME-3 to the clock. The event carries the automatic properties of C-SRV-5 but no default_props or context properties. Ending a handle a second time warns and sends nothing. | contract 1.3 |
+| C-SRV-11 | MUST | time(name, distinct_id) returns a timer handle, and the handle's end(props) sends `$timing` for that distinct_id, with `$name`, `$duration_ms` (the elapsed whole milliseconds) and the caller's properties. C-SRV-3 applies to the distinct_id and C-TIME-3 to the clock. The event carries the automatic properties of C-SRV-5 but no default_props or context properties. Ending a handle a second time warns and sends nothing. The argument order is idiomatic to the language. | contract 1.3 |
 
 **Shared rules a server client must also meet, unchanged:** C-API-2, C-API-3, C-API-4,
 C-API-5; all C-WIRE; C-END-1 to C-END-3; C-BATCH-1, C-BATCH-2, C-BATCH-4 and C-BATCH-3 for the in-memory
