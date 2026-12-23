@@ -8,6 +8,9 @@ const warn = warning => reply({ warning })
 const refused = new Set(['$error', '$timing', '$app_start', '$screen_load', '$web_vitals', '$hang', '$frame_stats', '$network_stats'])
 const idFile = join(process.env.DUCKPANEL_CONFORMANCE_STATE_DIR, 'anonymous')
 const crashFile = join(process.env.DUCKPANEL_CONFORMANCE_STATE_DIR, 'crash')
+const hangFile = join(process.env.DUCKPANEL_CONFORMANCE_STATE_DIR, 'hang')
+const exitFile = join(process.env.DUCKPANEL_CONFORMANCE_STATE_DIR, 'exit')
+let hangThreshold, lastHang = -Infinity
 const queue = []
 const timers = new Map()
 const trail = []
@@ -114,17 +117,46 @@ function finishPage() {
   vitals = undefined
 }
 
+function report(type, mechanism, fatal, frames = []) {
+  record('$error', {
+    ...registered, $error_type: type, $error_message: type, $mechanism: mechanism,
+    $handled: false, $fatal: fatal, $frames: frames, $trail: trail.slice(), $screen_name: screen,
+    $environment: options.environment ?? 'production', $release: options.release,
+  })
+}
+
+function readExit() {
+  if (existsSync(exitFile)) {
+    const reason = readFileSync(exitFile, 'utf8')
+    unlinkSync(exitFile)
+    if (options.capture_errors !== false && !optedOut) {
+      if (reason === 'anr') report('ANR', 'anr', true)
+      else if (reason === 'exit') report(reason, 'exit', true)
+      else {
+        report('OutOfMemory', 'oom', true)
+        if (reason === 'oom_probable') queue.at(-1).props.$probable = true
+      }
+    }
+  } else if (existsSync(hangFile) && options.capture_errors !== false && !optedOut && options.performance?.hangs !== false) {
+    queue.push(JSON.parse(readFileSync(hangFile, 'utf8')))
+  }
+  if (existsSync(hangFile)) unlinkSync(hangFile)
+}
+
 function command(call) {
   const { cmd, name, props } = call
   switch (cmd) {
     case 'init':
       options = call.options
       configurePerformance()
+      hangThreshold = Math.max(250, options.hang_threshold_ms ?? 500)
+      if (options.hang_threshold_ms < 250) warn('hang threshold clamped')
       url = new URL(options.endpoint + '/v1/batch')
       url.searchParams.set('key', call.key)
       optedOut = options.opt_out_by_default ?? false
       if (existsSync(idFile)) distinct_id = readFileSync(idFile, 'utf8')
       else newIdentity()
+      readExit()
       if (existsSync(crashFile)) {
         queue.push(JSON.parse(readFileSync(crashFile, 'utf8')))
         unlinkSync(crashFile)
@@ -170,6 +202,23 @@ function command(call) {
       record(call.event, registered, props)
       trail.push({ time: Date.now(), kind: 'event', message: call.event, data: {} })
       return
+    case 'last_exit':
+      return writeFileSync(exitFile, call.reason)
+    case 'perf_hang': {
+      if (optedOut || options.performance?.hangs === false) return
+      const { duration_ms, recovers = true } = call
+      if (!Number.isFinite(duration_ms) || duration_ms < 0) return warn('invalid duration')
+      if (duration_ms < hangThreshold) return
+      if (recovers && clock - lastHang >= 10000) {
+        lastHang = clock
+        record('$hang', { $duration_ms: Math.round(duration_ms), $screen_name: screen })
+      }
+      if (options.capture_errors !== false && duration_ms >= (options.hang_error_ms ?? 2000)) {
+        report('Hang', 'hang', !recovers, [{ kind: 'text', function: 'main', file: 'app.js', in_app: true }])
+        if (!recovers) writeFileSync(hangFile, JSON.stringify(queue.pop()))
+      }
+      return
+    }
     case 'perf_frames':
       if (!sampled || options.performance?.frames === false) return
       for (const duration of call.durations_ms) {

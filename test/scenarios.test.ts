@@ -7,7 +7,7 @@ test('scenarios cite existing rules and cover every non-native MUST', () => {
   const spec = readFileSync('SPEC.md', 'utf8')
   const rules = new Map([...spec.matchAll(/^\| (C-[A-Z]+-\d+) \| (MUST|SHOULD|MAY) \|/gm)]
     .map(([, id, level]) => [id, level] as const))
-  expect(rules.size).toBe(83)
+  expect(rules.size).toBe(85)
   const cited = new Set<string>()
   for (const scenario of scenarios) {
     expect(scenario.rules.length).toBeGreaterThan(0)
@@ -97,7 +97,8 @@ test('C-END-3 fails a reference adapter that falls back on invalid input', async
 })
 
 test('performance scenarios are for 1.3 devices', () => {
-  for (const id of ['app start', 'screen load', 'web vitals', 'no super properties',
+  for (const id of ['hang number', 'hang threshold clamp', 'hang error', 'hangs off', 'hang then kill', 'exit records', 'record wins',
+    'app start', 'screen load', 'web vitals', 'no super properties',
     'screen names', 'route naming cases', 'route crumb', '1.3 merge', 'frame histogram', 'call histogram',
     'folding', 'early end', 'invalid measurement', 'endpoint naming cases', 'own calls and callback',
     'switches', 'sample rate zero', 'sample rate clamp 1.5', 'sample rate clamp x', 'sample rate clamp -1']) {

@@ -159,6 +159,13 @@ Performance events begin with `$`, so C-TTL-6 applies: only an init lifetime rea
 | C-NAT-3 | MUST | Send $mechanism on every report: `exception` for a thrown or captured error, `signal` for a native crash, and `hang`, `anr`, `oom` or `exit` as C-HANG says. Add `$probable: true` to an `oom` that was deduced rather than recorded. | contract 1.3 |
 | C-NAT-4 | MUST | `native_frames` catches native crashes. The handler does only what is safe during a crash: it writes to a file opened beforehand, allocates no memory and takes no locks. It then calls the previous handler, so the system's crash report and other tools still work. Send the report on the next launch with $handled false, $fatal true and $mechanism `signal`. | contract 1.3 |
 
+## Hangs and exit records
+
+| ID | Level | Behaviour | Source |
+|---|---|---|---|
+| C-HANG-1 | MUST | With `hangs`, also report a hang of at least `hang_error_ms` (default 2,000, never below `hang_threshold_ms`) as $error. It carries $error_type `Hang`, $mechanism `hang`, $handled false, $fatal false and the main thread's stack. A hang that ends in a kill is reported on the next launch with $fatal true if its stack was saved. Hang errors follow C-ERR-1 to C-ERR-4. Of the performance options, only `performance.hangs: false` affects them. | contract 1.3 |
+| C-HANG-2 | MUST | With `exit_reasons`, read the system's record of the previous exit at launch. Report an ANR, a recorded or deduced out-of-memory kill, or another abnormal exit once, as $error. It carries $handled false, $fatal true, $mechanism `anr`, `oom` or `exit`, and $error_type `ANR`, `OutOfMemory` or the reason the system gives. When a record exists, send it in place of a saved hang report from the same run. These reports follow C-ERR-1 to C-ERR-4 and ignore the performance options. | contract 1.3 |
+
 ## Server clients
 
 | ID | Level | Behaviour | Source |
