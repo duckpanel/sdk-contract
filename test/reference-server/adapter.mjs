@@ -2,7 +2,7 @@ import { createInterface } from 'node:readline'
 import { gzipSync } from 'node:zlib'
 
 const perRequest = process.env.REFERENCE_MODE === 'per_request'
-const sdk = { name: 'reference-server', version: '1.1.0' }
+const sdk = { name: 'reference-server', version: '1.3.0' }
 const automatic = { $platform: 'server', $runtime: 'node', $runtime_version: process.versions.node }
 const reply = value => console.log(JSON.stringify(value))
 const warn = warning => reply({ warning })
@@ -33,6 +33,9 @@ let betweenRequests = false
 let dropped = 0
 const queue = []
 const batches = []
+const refused = new Set(['$error', '$timing', '$app_start', '$screen_load', '$web_vitals', '$hang', '$frame_stats', '$network_stats'])
+let clock = 0
+const timers = new Map()
 const contexts = new Map()
 const limits = new Map()
 
@@ -198,14 +201,18 @@ function record(call) {
   const time = call.options?.time ?? Date.now()
   let props = { ...options.default_props, ...automatic, ...scope?.props }
   let event
-  if (call.cmd === 'capture_error') {
+  if (call.cmd === 'time_end') {
+    event = '$timing'
+    props = { ...call.props, ...automatic, $name: call.name, $duration_ms: clock - call.start }
+    if (props.$duration_ms > 86400000) return warn('timer expired')
+  } else if (call.cmd === 'capture_error') {
     event = '$error'
     props = report(call.message, call.context, props)
     if (!props) return
   } else if (call.cmd === 'track') {
     event = call.event
     props = { ...props, ...call.props }
-    if (typeof event !== 'string' || !event || [...event].length > 255 || event === '$error' ||
+    if (typeof event !== 'string' || !event || [...event].length > 255 || refused.has(event) ||
         Object.keys(props).length > 255 || Object.values(props).some(v => bytes(v) > 8192 || !validDepth(v)))
       return warn('invalid event')
   } else {
@@ -232,6 +239,23 @@ function command(call) {
   if (!options) return warn('before init')
   betweenRequests = call.cmd === 'request_end'
   switch (call.cmd) {
+    case 'clock':
+      clock += call.advance_ms
+      return
+    case 'time': {
+      const { name, distinct_id } = call
+      if (!distinct_id || typeof distinct_id !== 'string') return warn('invalid distinct_id')
+      if (!name || typeof name !== 'string' || [...name].length > 255) return warn('invalid timer name')
+      const handle = crypto.randomUUID()
+      timers.set(handle, { name, distinct_id, start: clock })
+      return handle
+    }
+    case 'time_end': {
+      const timer = timers.get(call.timer)
+      if (!timer) return warn('unknown timer')
+      timers.delete(call.timer)
+      return record({ ...call, ...timer })
+    }
     case 'shutdown': return shutdown()
     case 'context': {
       const handle = crypto.randomUUID()
@@ -262,7 +286,7 @@ if (!perRequest) {
   }
 }
 reply({ hello: {
-  sdk: sdk.name, version: sdk.version, contract: '1.2', skips: {},
+  sdk: sdk.name, version: sdk.version, contract: '1.3', skips: {},
   capabilities: ['server', 'context', 'gzip', 'exceptions', perRequest ? 'per_request' : 'signals'],
 } })
 const lines = createInterface({ input: process.stdin })

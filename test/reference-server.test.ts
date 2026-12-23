@@ -12,10 +12,11 @@ test.concurrent.each(['signals', 'per_request'])('reference server with %s', asy
     })
   expect(stdout).not.toMatch(/^FAIL /m)
   expect(stdout).not.toMatch(deviceOnly)
+  expect(stdout).toContain('PASS C-TIME-3\n')
   for (const id of [1, 2, 3]) expect(stdout).toContain(`PASS C-END-${id}\n`)
   expect(stdout.match(/^SKIP .+$/gm) ?? []).toEqual(
     mode === 'signals' ? ['SKIP C-SRV-8 missing capability per_request'] : [])
-  for (let i = 1; i <= 10; i++) {
+  for (let i = 1; i <= 11; i++) {
     if (i === 8 && mode === 'signals') continue
     expect(stdout).toContain(`PASS C-SRV-${i}\n`)
   }

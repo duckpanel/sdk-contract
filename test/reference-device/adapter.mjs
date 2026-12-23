@@ -1,0 +1,133 @@
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { createInterface } from 'node:readline'
+
+const sdk = { name: 'reference-device', version: '1.3.0' }
+const reply = value => console.log(JSON.stringify(value))
+const warn = warning => reply({ warning })
+const refused = new Set(['$error', '$timing', '$app_start', '$screen_load', '$web_vitals', '$hang', '$frame_stats', '$network_stats'])
+const idFile = join(process.env.DUCKPANEL_CONFORMANCE_STATE_DIR, 'anonymous')
+const queue = []
+const timers = new Map()
+const trail = []
+let clock = 0
+let registered = {}
+let session = crypto.randomUUID()
+let options, url, distinct_id, optedOut, screen
+
+function newIdentity() {
+  distinct_id = crypto.randomUUID()
+  writeFileSync(idFile, distinct_id)
+}
+
+function routeName(path) {
+  return path.split(/[?#]/, 1)[0].split('/').map(segment =>
+    /^\d+$/.test(segment) || /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(segment) ||
+    /^(?=.*\d)[\da-f]{12,}$/i.test(segment) || /^(?=.*\d)[a-z\d_-]{16,}$/i.test(segment)
+      ? '*' : segment).join('/')
+}
+
+function record(event, props) {
+  queue.push({ event, distinct_id, time: Date.now(), props: { ...props, $platform: 'web', $session_id: session } })
+}
+
+async function flush() {
+  while (!optedOut && queue.length) {
+    const body = JSON.stringify({ batch_id: crypto.randomUUID(), sdk, events: queue.splice(0, 500) })
+    const response = await fetch(url, { method: 'POST', body, redirect: 'manual' })
+    await response.arrayBuffer()
+  }
+}
+
+function command(call) {
+  const { cmd, name, props } = call
+  switch (cmd) {
+    case 'init':
+      options = call.options
+      url = new URL(options.endpoint + '/v1/batch')
+      url.searchParams.set('key', call.key)
+      optedOut = options.opt_out_by_default ?? false
+      if (existsSync(idFile)) distinct_id = readFileSync(idFile, 'utf8')
+      else newIdentity()
+      return
+    case 'clock':
+      clock += call.advance_ms
+      return
+    case 'route_name': return routeName(call.route)
+    case 'endpoint_name': {
+      const endpoint = new URL(call.url)
+      return endpoint.host + routeName(endpoint.pathname)
+    }
+    case 'has_opted_out': return optedOut
+    case 'opt_out':
+    case 'reset':
+      if (cmd === 'opt_out') optedOut = true
+      else {
+        newIdentity()
+        session = crypto.randomUUID()
+      }
+      queue.length = trail.length = 0
+      registered = {}
+      timers.clear()
+      screen = undefined
+      return
+    case 'background':
+    case 'close':
+    case 'flush': return flush()
+  }
+  if (optedOut) return
+  switch (cmd) {
+    case 'register':
+      Object.assign(registered, props)
+      return
+    case 'track':
+      if (refused.has(call.event)) return warn('reserved event')
+      record(call.event, { ...registered, ...props })
+      trail.push({ time: Date.now(), kind: 'event', message: call.event, data: {} })
+      return
+    case 'route':
+    case 'screen': {
+      const value = cmd === 'route' ? routeName(call.path) : name
+      if (!value) return warn('empty screen')
+      if ([...value].length > 200) warn('screen truncated')
+      screen = [...value].slice(0, 200).join('')
+      trail.push({ time: Date.now(), kind: 'screen', message: screen, data: {} })
+      return
+    }
+    case 'capture_error':
+      return record('$error', {
+        ...registered, $error_type: 'Error', $error_message: call.message, $handled: !call.unhandled,
+        $fatal: false, $mechanism: 'exception', $context: call.context, $screen_name: screen,
+        $trail: trail.slice(), $frames: [], $environment: options.environment ?? 'production', $release: options.release,
+      })
+    case 'time':
+      if (!name || typeof name !== 'string' || [...name].length > 255) return warn('invalid timer name')
+      if (timers.has(name)) warn('timer restarted')
+      else if (timers.size >= 100) return warn('too many timers')
+      timers.set(name, clock)
+      return
+    case 'time_end': {
+      if (!timers.has(name)) return warn('unknown timer')
+      const duration = clock - timers.get(name)
+      timers.delete(name)
+      if (duration > 86400000) return warn('timer expired')
+      return record('$timing', { ...props, $name: name, $duration_ms: duration })
+    }
+    default: throw Error('unsupported command')
+  }
+}
+
+reply({ hello: {
+  sdk: sdk.name, version: sdk.version, contract: '1.3', skips: {},
+  capabilities: ['app_start', 'screen_load', 'web_vitals', 'hangs', 'frames', 'network',
+    'native_frames', 'exit_reasons', 'screenshot', 'masking', 'logs'],
+} })
+for await (const line of createInterface({ input: process.stdin })) {
+  const call = JSON.parse(line)
+  try {
+    reply({ id: call.id, ok: true, value: (await command(call)) ?? null })
+    if (call.cmd === 'close') break
+  } catch (error) {
+    reply({ id: call.id, ok: false, error: error.message })
+  }
+}

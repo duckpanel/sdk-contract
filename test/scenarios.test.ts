@@ -7,7 +7,7 @@ test('scenarios cite existing rules and cover every non-native MUST', () => {
   const spec = readFileSync('SPEC.md', 'utf8')
   const rules = new Map([...spec.matchAll(/^\| (C-[A-Z]+-\d+) \| (MUST|SHOULD|MAY) \|/gm)]
     .map(([, id, level]) => [id, level] as const))
-  expect(rules.size).toBe(69)
+  expect(rules.size).toBe(73)
   const cited = new Set<string>()
   for (const scenario of scenarios) {
     expect(scenario.rules.length).toBeGreaterThan(0)
@@ -46,7 +46,7 @@ test('fixed conversions send the eight raw cases and reject a capped answer', as
 test('server scenarios cover server and shared rules only', () => {
   const expected = new Set<string>()
   for (const [family, ids] of Object.entries({
-    END: [1, 2, 3], API: [2, 3, 4, 5], WIRE: [1, 2, 3, 4], BATCH: [1, 2, 3, 4], RETRY: [1, 2, 3],
+    TIME: [3], END: [1, 2, 3], API: [2, 3, 4, 5], WIRE: [1, 2, 3, 4], BATCH: [1, 2, 3, 4], RETRY: [1, 2, 3],
     ID: [2], TTL: [1, 2, 3, 4, 5, 6], ERR: [1, 2, 3, 4], PLAT: [2, 3, 4, 10, 14],
   })) for (const id of ids) expected.add(`C-${family}-${id}`)
   const cited = new Set(scenarios.filter(s => s.profiles?.includes('server')).flatMap(s => s.rules))

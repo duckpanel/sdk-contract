@@ -1,4 +1,4 @@
-# Duckpanel SDK contract 1.2
+# Duckpanel SDK contract 1.3
 
 MUST marks required behaviour, SHOULD a recommendation and MAY an option.
 R numbers refer to the SDK consistency inventory. “Agreed” denotes shared behaviour.
@@ -12,7 +12,7 @@ server. A server client meets the server rules and the shared rules listed in
 
 | ID | Level | Behaviour | Source |
 |---|---|---|---|
-| C-API-1 | MUST | State the supported contract version. Provide `init(project_key, options)`, where `options.endpoint` is optional. Where an API takes the endpoint by position, that argument may be omitted or empty. Provide track, identify, set_user_properties, set_once, increment, register, flush, reset, opt_out, opt_in, an opt-out query and capture_error where supported. Use idiomatic names, including hasOptedOut or is_opted_out. | R19, SDK design §2 |
+| C-API-1 | MUST | State the supported contract version. Provide `init(project_key, options)`, where `options.endpoint` is optional. Where an API takes the endpoint by position, that argument may be omitted or empty. Provide track, identify, set_user_properties, set_once, increment, register, flush, reset, opt_out, opt_in, an opt-out query and capture_error where supported, and from contract 1.3 screen, time and timeEnd. Use idiomatic names, including hasOptedOut or is_opted_out. | R19, SDK design §2, contract 1.3 |
 | C-API-2 | MUST | Ignore a second init on the same client with a warning. Keep the first settings. | R20 |
 | C-API-3 | MUST | Ignore calls before init without throwing. | R21 |
 | C-API-4 | SHOULD | Warn on calls before init. | R21 |
@@ -25,7 +25,7 @@ server. A server client meets the server rules and the shared rules listed in
 | C-WIRE-1 | MUST | POST JSON to `/v1/batch?key=…`. Put the project key only in the query. Content-Type text/plain is accepted. The server detects gzip from the bytes without requiring Content-Encoding. Send a UUID batch_id, sdk with string name and version and optional nonnegative integer dropped, and an events array of 1–500 items. | R17, R3, v1 §8 |
 | C-WIRE-2 | MUST | Each event carries event (string), time (device clock in integer Unix milliseconds), distinct_id (nonempty string), props (object) and optionally ttl_days. Send valid JSON only, never non-finite numeric literals. | agreed, R37 |
 | C-WIRE-3 | MUST | Before queueing, track rejects any server-invalid event with a warning and keeps sending the rest. Names contain 1–255 Unicode characters. Allow up to 255 properties, each value up to 8192 serialized UTF-8 bytes and depth 3. Scalars have depth zero and each array or object adds one. | R1, R2 |
-| C-WIRE-4 | MUST | Reject track("$error") with a warning. Only error capture creates this event. | R12 |
+| C-WIRE-4 | MUST | Reject track("$error") with a warning. Only error capture creates this event. From contract 1.3 also reject `$timing`, `$app_start`, `$screen_load`, `$web_vitals`, `$hang`, `$frame_stats` and `$network_stats` with a warning. Only the SDK's timing and measuring code creates them. | R12, contract 1.3 |
 
 ### Endpoint
 
@@ -110,12 +110,20 @@ duckpanel: ttl must be { months, weeks, days } in whole numbers, adding up to 1 
 | C-ERR-5 | MUST | Record tracked events in the trail. Crumbs carry time, kind (event, screen, log, network or custom), message and small data. Exclude network bodies, headers and query strings. Keep console capture off by default. | observability §7 |
 | C-ERR-6 | MUST | With sync_storage persist captured errors before returning. Otherwise recover pending fatal reports on next launch where possible. | R31, observability §7 |
 
+## Custom timings
+
+| ID | Level | Behaviour | Source |
+|---|---|---|---|
+| C-TIME-1 | MUST | time(name) starts a timer. timeEnd(name, props) stops it and sends `$timing` with `$name`, `$duration_ms` (the elapsed whole milliseconds) and the caller's properties. Names follow C-WIRE-3. | contract 1.3 |
+| C-TIME-2 | MUST | timeEnd for a name that is not running warns and sends nothing. time for a running name restarts it with a warning. At most 100 timers run at once; time for another name warns and starts nothing. | contract 1.3 |
+| C-TIME-3 | MUST | Measure on a monotonic clock that changes to the wall clock cannot move. Drop a timing over 86,400,000 ms (24 hours) with a warning. | contract 1.3 |
+
 ## Server clients
 
 | ID | Level | Behaviour | Source |
 |---|---|---|---|
 | C-SRV-1 | MUST | Provide a server client as a separate type beside any device client, never as an init option. Its adapter declares capability `server`. Ship it in the same package as the device client where the family has one. | contract 1.1 |
-| C-SRV-2 | MUST | Provide init(project_key, options), track(distinct_id, event, props, options), set_user_properties, set_once and increment (each taking distinct_id first), capture_error(error, options with optional distinct_id and context), flush and shutdown. Use idiomatic names. Do not provide identify, reset, register, opt_out or opt_in. | contract 1.1 |
+| C-SRV-2 | MUST | Provide init(project_key, options), track(distinct_id, event, props, options), set_user_properties, set_once and increment (each taking distinct_id first), capture_error(error, options with optional distinct_id and context), flush, shutdown and from contract 1.3 time (C-SRV-11). Use idiomatic names. Do not provide identify, reset, register, opt_out or opt_in. | contract 1.1, contract 1.3 |
 | C-SRV-3 | MUST | Require distinct_id on every call. Warn and drop a call whose distinct_id is missing, empty or not a string. Never throw. Never generate, store or reuse an ID between calls. | contract 1.1 |
 | C-SRV-4 | MUST | Keep all state in memory. Never write events, IDs or settings to disk, except the per-request spool in C-SRV-8. At max_queued_events evict the oldest work and count it as C-BATCH-3 and C-BATCH-4 describe. | contract 1.1 |
 | C-SRV-5 | MUST | Set $platform to `server`, $runtime to the lower-case runtime name and $runtime_version where available. Never send $session_id, $os, $locale, $screen or device metadata. Merge init `default_props`, then automatic properties, then context properties, then caller properties. Later values win. | contract 1.1 |
@@ -124,16 +132,17 @@ duckpanel: ttl must be { months, weeks, days } in whole numbers, adding up to 1 
 | C-SRV-8 | MUST | With `per_request`, send pending work at the end of each request without delaying the response: on Workers via `ctx.waitUntil`, in PHP after the response has been sent. Work still unsent stays queued, in memory or in a locked spool file where memory does not outlive the request, and is sent at a later request's end once its retry delay has passed. | contract 1.1 |
 | C-SRV-9 | MUST | Apply C-ERR-1 to C-ERR-4 to captured errors. Send $trail as an empty array. Default environment to production unless set. Keep automatic error hooks off unless `capture_errors` is true. When on, chain existing handlers and keep the runtime's crash behaviour. | contract 1.1 |
 | C-SRV-10 | MAY | track accepts an explicit time in Unix milliseconds in its options for imports. Without it use the server clock. | contract 1.1 |
+| C-SRV-11 | MUST | time(name, distinct_id) returns a timer handle, and the handle's end(props) sends `$timing` for that distinct_id, with `$name`, `$duration_ms` (the elapsed whole milliseconds) and the caller's properties. C-SRV-3 applies to the distinct_id and C-TIME-3 to the clock. The event carries the automatic properties of C-SRV-5 but no default_props or context properties. Ending a handle a second time warns and sends nothing. | contract 1.3 |
 
 **Shared rules a server client must also meet, unchanged:** C-API-2, C-API-3, C-API-4,
 C-API-5; all C-WIRE; C-END-1 to C-END-3; C-BATCH-1, C-BATCH-2, C-BATCH-4 and C-BATCH-3 for the in-memory
 queue; C-RETRY-1, C-RETRY-2, C-RETRY-3; C-ID-2 (with the call's distinct_id);
-C-TTL-1 to C-TTL-6; C-ERR-1 to C-ERR-4; C-PLAT-2, C-PLAT-3, C-PLAT-4, C-PLAT-10, C-PLAT-14.
+C-TTL-1 to C-TTL-6; C-ERR-1 to C-ERR-4; C-PLAT-2, C-PLAT-3, C-PLAT-4, C-PLAT-10, C-PLAT-14; C-TIME-3; C-NAT-1, C-NAT-2, C-NAT-3.
 
 **Not applicable to server clients:** C-API-1 (replaced by C-SRV-2), C-AUTO-1 and
 C-AUTO-2 (replaced by C-SRV-5), C-AUTO-3 (replaced by C-SRV-5's merge order), C-ID-1,
 C-ID-3, C-ID-4, all C-OPT, C-RETRY-4, C-TTL-7, C-ERR-5, C-ERR-6, C-PLAT-1, C-PLAT-5 to
-C-PLAT-9, C-PLAT-11 to C-PLAT-13.
+C-PLAT-9, C-PLAT-11 to C-PLAT-13, C-TIME-1, C-TIME-2, all C-PERF, C-NAT-4, all C-HANG, all C-ATT.
 
 ## Capabilities
 
