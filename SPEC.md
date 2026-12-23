@@ -163,7 +163,7 @@ Performance events begin with `$`, so C-TTL-6 applies: only an init lifetime rea
 
 | ID | Level | Behaviour | Source |
 |---|---|---|---|
-| C-HANG-1 | MUST | With `hangs`, also report a hang of at least `hang_error_ms` (default 2,000, never below `hang_threshold_ms`) as $error. It carries $error_type `Hang`, $mechanism `hang`, $handled false, $fatal false and the main thread's stack. A hang that ends in a kill is reported on the next launch with $fatal true if its stack was saved. Hang errors follow C-ERR-1 to C-ERR-4. Of the performance options, only `performance.hangs: false` affects them. | contract 1.3 |
+| C-HANG-1 | MUST | With `hang_errors`, also report a hang of at least `hang_error_ms` (default 2,000, never below `hang_threshold_ms`) as $error. It carries $error_type `Hang`, $mechanism `hang`, $handled false, $fatal false and the main thread's stack. A hang that ends in a kill is reported on the next launch with $fatal true if its stack was saved. Hang errors follow C-ERR-1 to C-ERR-4. Of the performance options, only `performance.hangs: false` affects them. | contract 1.3 |
 | C-HANG-2 | MUST | With `exit_reasons`, read the system's record of the previous exit at launch. Report an ANR, a recorded or deduced out-of-memory kill, or another abnormal exit once, as $error. It carries $handled false, $fatal true, $mechanism `anr`, `oom` or `exit`, and $error_type `ANR`, `OutOfMemory` or the reason the system gives. When a record exists, send it in place of a saved hang report from the same run. These reports follow C-ERR-1 to C-ERR-4 and ignore the performance options. | contract 1.3 |
 
 ## Attachments
@@ -225,7 +225,7 @@ The capability column lists the names used in adapter hello. PLATFORM difference
 | C-PLAT-11 | MUST | `auto_errors` captures available uncaught errors when enabled. Use the platform sources below. Runtime hooks vary by engine version. | R35 |
 | C-PLAT-12 | MAY | `console` enables explicit opt-in capture of console warnings and errors where a console hook exists. | R25, R35 |
 | C-PLAT-13 | MUST | `dev_environment` defaults to development on local browser pages or in the engine editor. Production builds outside development default to production. Detection depends on runtime signals. | R36 |
-| C-PLAT-14 | MUST | Declare each skip by rule ID and reason. Skip only for a documented platform limitation below or a missing applicable capability above, including sync_storage for C-ERR-6 when synchronous writes are unavailable. From contract 1.3 a rule of C-PERF, C-HANG or C-ATT, or C-NAT-2 or C-NAT-4, may also be skipped for a missing capability or a cell that the health telemetry table marks n/a or cannot. | SDK design §3 |
+| C-PLAT-14 | MUST | Declare each skip by rule ID and reason. Skip only for a documented platform limitation below or a missing applicable capability above, including sync_storage for C-ERR-6 when synchronous writes are unavailable. From contract 1.3 a rule of C-PERF, C-HANG or C-ATT, or C-NAT-2 or C-NAT-4, may also be skipped for a missing capability or a cell that the health telemetry table marks n/a or cannot, and C-HANG-1 where its hang cell says number. | SDK design §3 |
 
 Native-only tests cover C-PLAT-11. The adapter can request manual capture only.
 
@@ -240,7 +240,8 @@ Declare a 1.3 capability, or send a frame kind, only once the SDK's own tests sh
 | `app_start` | `$app_start` is measured. |
 | `screen_load` | `$screen_load` is measured. |
 | `web_vitals` | `$web_vitals` is measured (browsers and web views). |
-| `hangs` | A main-thread watchdog: `$hang` and C-HANG-1. |
+| `hangs` | `$hang` is measured. |
+| `hang_errors` | A main-thread watchdog that saves the main thread's stack: C-HANG-1. Declared with `hangs`. |
 | `frames` | `$frame_stats` is measured. |
 | `network` | `$network_stats` is measured. |
 | `native_frames` | Native crashes are caught (C-NAT-4); `$modules` is sent (C-NAT-2). |
@@ -273,7 +274,8 @@ measure it. A cell is one of:
 
 - **yes** — owed by that SDK in this release;
 - **n/a** — the thing does not exist there (a server draws no frames);
-- **cannot** — the thing exists but the platform gives an app no way to do it.
+- **cannot** — the thing exists but the platform gives an app no way to do it;
+- **number** — `$hang` is measured, but the platform gives no main-thread stack, so there is no hang error: declare `hangs` without `hang_errors`.
 
 `T` custom timings · `AS` app start · `SL` screen load · `WV` web vitals · `HG` hang · `FR` frame
 stats · `NW` network stats · `NC` native crash caught · `SY` symbol kind · `ANR` · `OOM` · `SH`

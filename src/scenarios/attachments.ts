@@ -72,7 +72,7 @@ export const attachments: Scenario[] = [
     const hang = (await c.flush(2)).find(e => e.event === '$error')
     assert.equal(hang?.props.$mechanism, 'hang')
     assert.equal(hang.props.$attachments, undefined)
-  }, 'screenshot', 'hangs'),
+  }, 'screenshot', 'hangs', 'hang_errors'),
   check('C-ATT-3', 'per-page cases', async c => {
     await setup(c, { ...shot, no_screenshot_on: pages.no_screenshot_on })
     for (const item of pages.cases) {

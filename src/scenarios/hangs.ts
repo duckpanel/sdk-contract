@@ -12,6 +12,13 @@ function fatal(events: { event: string, props: Record<string, unknown> }[], type
   return p
 }
 
+const hangsOff: Parameters<typeof check>[2] = async ({ init, send, track, flush }) => {
+  await init({ performance: { hangs: false } })
+  await send('perf_hang', { duration_ms: 2500 })
+  await track('probe')
+  assert.deepEqual((await flush()).map(e => e.event), ['probe'])
+}
+
 export const hangs: Scenario[] = [
   check('C-PERF-1', 'hang number', async ({ init, screen, send, clock, flush }) => {
     await init()
@@ -51,16 +58,9 @@ export const hangs: Scenario[] = [
     await clock(10000)
     await send('perf_hang', { duration_ms: 1999 })
     assert.deepEqual((await flush(3)).slice(2).map(e => e.event), ['$hang'])
-  }, 'hangs'),
-  {
-    ...check('C-HANG-1', 'hangs off', async ({ init, send, track, flush }) => {
-      await init({ performance: { hangs: false } })
-      await send('perf_hang', { duration_ms: 2500 })
-      await track('probe')
-      assert.deepEqual((await flush()).map(e => e.event), ['probe'])
-    }, 'hangs'),
-    rules: ['C-HANG-1', 'C-PERF-6'],
-  },
+  }, 'hangs', 'hang_errors'),
+  check('C-PERF-6', 'hangs off', hangsOff, 'hangs'),
+  check('C-HANG-1', 'hang errors off', hangsOff, 'hangs', 'hang_errors'),
   check('C-HANG-1', 'hang then kill', async ({ init, send, adapter, flush }) => {
     await init()
     await send('perf_hang', { duration_ms: 2500, recovers: false })
@@ -68,7 +68,7 @@ export const hangs: Scenario[] = [
     await init()
     const p = fatal(await flush(), 'Hang', 'hang')
     assert.ok(Array.isArray(p.$frames) && p.$frames.length)
-  }, 'hangs'),
+  }, 'hangs', 'hang_errors'),
   check('C-HANG-2', 'exit records', async ({ init, send, adapter, flush }) => {
     await init()
     let count = 0
@@ -88,5 +88,5 @@ export const hangs: Scenario[] = [
     await adapter.kill()
     await init()
     fatal(await flush(), 'ANR', 'anr')
-  }, 'hangs', 'exit_reasons'),
+  }, 'hangs', 'hang_errors', 'exit_reasons'),
 ].map(s => ({ ...s, minContract: '1.3' }))

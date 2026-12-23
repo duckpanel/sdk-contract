@@ -10,6 +10,7 @@ const warn = warning => reply({ warning })
 const refused = new Set(['$error', '$timing', '$app_start', '$screen_load', '$web_vitals', '$hang', '$frame_stats', '$network_stats'])
 const idFile = join(process.env.DUCKPANEL_CONFORMANCE_STATE_DIR, 'anonymous')
 const crashFile = join(process.env.DUCKPANEL_CONFORMANCE_STATE_DIR, 'crash')
+const hangErrors = !process.argv.includes('--hang-number')
 const hangFile = join(process.env.DUCKPANEL_CONFORMANCE_STATE_DIR, 'hang')
 const exitFile = join(process.env.DUCKPANEL_CONFORMANCE_STATE_DIR, 'exit')
 let hangThreshold, lastHang = -Infinity
@@ -250,7 +251,7 @@ function readExit() {
         if (reason === 'oom_probable') queue.at(-1).props.$probable = true
       }
     }
-  } else if (existsSync(hangFile) && options.capture_errors !== false && !optedOut && options.performance?.hangs !== false) {
+  } else if (hangErrors && existsSync(hangFile) && options.capture_errors !== false && !optedOut && options.performance?.hangs !== false) {
     queue.push(JSON.parse(readFileSync(hangFile, 'utf8')))
   }
   if (existsSync(hangFile)) unlinkSync(hangFile)
@@ -327,7 +328,7 @@ function command(call) {
         lastHang = clock
         record('$hang', { $duration_ms: Math.round(duration_ms), $screen_name: screen })
       }
-      if (options.capture_errors !== false && duration_ms >= (options.hang_error_ms ?? 2000)) {
+      if (hangErrors && options.capture_errors !== false && duration_ms >= (options.hang_error_ms ?? 2000)) {
         report('Hang', 'hang', !recovers, [{ kind: 'text', function: 'main', file: 'app.js', in_app: true }])
         if (!recovers) writeFileSync(hangFile, JSON.stringify(queue.pop()))
       }
@@ -432,8 +433,8 @@ function command(call) {
 
 reply({ hello: {
   sdk: sdk.name, version: sdk.version, contract: '1.3', skips: {},
-  capabilities: ['lifecycle', 'app_start', 'screen_load', 'web_vitals', 'hangs', 'frames', 'network',
-    'native_frames', 'exit_reasons', 'screenshot', 'masking', 'logs'],
+  capabilities: ['lifecycle', 'app_start', 'screen_load', 'web_vitals', 'hangs', ...(hangErrors ? ['hang_errors'] : []),
+    'frames', 'network', 'native_frames', 'exit_reasons', 'screenshot', 'masking', 'logs'],
 } })
 for await (const line of createInterface({ input: process.stdin })) {
   const call = JSON.parse(line)

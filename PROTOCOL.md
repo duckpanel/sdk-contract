@@ -82,7 +82,7 @@ For `capture_error`, an object in `context` is error data and a string is a hand
 | `perf_vitals` | `lcp_ms?`, `inp_ms?`, `cls?`, `fcp_ms?`, `ttfb_ms?` for the current page |
 | `perf_frames` | `durations_ms` (frame times drawn in the current scene) |
 | `perf_calls` | `calls`: `[{url, method, duration_ms, status?}]` (no status = no answer) |
-| `perf_hang` | `duration_ms`, `recovers?` (default true; false: the watchdog saved the stack and the runner kills the adapter next) |
+| `perf_hang` | `duration_ms`, `recovers?` (default true; false: the watchdog saved the stack and the runner kills the adapter next; sent only to an adapter with `hang_errors`) |
 | `last_exit` | `reason` (`anr`, `oom`, `oom_probable` or `exit`): stored so that the next launch reads it as the system's exit record |
 | `crash` | — (reply, then run the SDK's crash path on a synthetic fault and die) |
 | `attachment_source` | `screenshot?` (`{format, bytes, reencoded_bytes?}` or null), `masking?` (`ok` or `unavailable`), `log?` (lines) |

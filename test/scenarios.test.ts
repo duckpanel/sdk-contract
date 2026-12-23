@@ -97,7 +97,7 @@ test('C-END-3 fails a reference adapter that falls back on invalid input', async
 })
 
 test('performance scenarios are for 1.3 devices', () => {
-  for (const id of ['hang number', 'hang threshold clamp', 'hang error', 'hangs off', 'hang then kill', 'exit records', 'record wins',
+  for (const id of ['hang number', 'hang threshold clamp', 'hang error', 'hangs off', 'hang errors off', 'hang then kill', 'exit records', 'record wins',
     'app start', 'screen load', 'web vitals', 'no super properties',
     'screen names', 'route naming cases', 'route crumb', '1.3 merge', 'frame histogram', 'call histogram',
     'folding', 'early end', 'invalid measurement', 'endpoint naming cases', 'own calls and callback',
