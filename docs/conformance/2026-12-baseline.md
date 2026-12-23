@@ -87,3 +87,9 @@ SDK's committed `docs/conformance/contract-1.0.txt` for both
 On 2026-12-21, suites 1.1.1 and 1.2.0 produced byte-identical reports for
 both contract 1.1 adapters from `duckpanel-go` (`51efa10`). The device report
 was 925 bytes and the `ServerClient` report was 561 bytes.
+
+## Contract 1.2 compatibility with suite 1.3.0
+
+On 2026-12-23, suites 1.2.0 and 1.3.0 produced byte-identical reports for
+both contract 1.2 adapters from `duckpanel-go` (`c3dc810`). The device report
+was 964 bytes and the `ServerClient` report was 600 bytes.

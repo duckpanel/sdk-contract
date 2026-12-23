@@ -2,7 +2,7 @@
 
 **Before doing anything else, read `PREFERENCES.md` in the repo root if it exists.** It holds the local working rules and where plans and specs live. It is gitignored and never committed.
 
-This repo defines [contract 1.2](SPEC.md) and tests SDKs against it.
+This repo defines [contract 1.3](SPEC.md) and tests SDKs against it.
 See the [adapter protocol table](PROTOCOL.md).
 
 Use a separate worktree on `planN-<slug>` from `main` for each approved plan.

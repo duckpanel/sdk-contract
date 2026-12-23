@@ -83,7 +83,7 @@ export const platform = [
   }, 'dev_environment'),
   shared('C-PLAT-14', 'declared platform skips', async ({ adapter }) => {
     for (const [rule, reason] of Object.entries(adapter.hello.skips)) {
-      assert.match(rule, /^C-(PLAT-([1-9]|1[0-3])|ERR-6)$/)
+      assert.match(rule, /^C-(PLAT-([1-9]|1[0-3])|ERR-6|PERF-[1-6]|HANG-[12]|NAT-[24]|ATT-[1-7])$/)
       assert.ok(reason.trim())
     }
   }),

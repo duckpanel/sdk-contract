@@ -131,3 +131,19 @@ test('only the 1.3 report checks frame position bases', async () => {
   frame.line = 0
   await expect(run('1.3 report')).rejects.toThrow()
 })
+
+test('SPEC lists every capability needed by 1.3 scenarios', () => {
+  const table = readFileSync('SPEC.md', 'utf8').split('## Capabilities')[1].split('## Per-platform behaviour')[0]
+  const capabilities = [...table.matchAll(/^\| (?:C-PLAT-\d+ \| [A-Z]+ \| )?`([a-z_]+)`/gm)].map(match => match[1])
+  for (const scenario of scenarios.filter(s => s.minContract === '1.3')) {
+    for (const need of scenario.needs ?? []) expect(capabilities, scenario.id).toContain(need)
+  }
+})
+
+test.each(['C-PERF-3', 'C-ATT-7', 'C-TIME-1', 'C-NAT-1'])('C-PLAT-14 checks a declared skip of %s', async rule => {
+  const scenario = scenarios.find(s => s.rules.includes('C-PLAT-14'))!
+  const adapter = { hello: { skips: { [rule]: 'unsupported' } } }
+  const result = scenario.run({ adapter, server: { requests: () => [] } } as never)
+  if (rule === 'C-PERF-3' || rule === 'C-ATT-7') await expect(result).resolves.toBeUndefined()
+  else await expect(result).rejects.toThrow()
+})

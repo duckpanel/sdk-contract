@@ -225,9 +225,11 @@ The capability column lists the names used in adapter hello. PLATFORM difference
 | C-PLAT-11 | MUST | `auto_errors` captures available uncaught errors when enabled. Use the platform sources below. Runtime hooks vary by engine version. | R35 |
 | C-PLAT-12 | MAY | `console` enables explicit opt-in capture of console warnings and errors where a console hook exists. | R25, R35 |
 | C-PLAT-13 | MUST | `dev_environment` defaults to development on local browser pages or in the engine editor. Production builds outside development default to production. Detection depends on runtime signals. | R36 |
-| C-PLAT-14 | MUST | Declare each skip by rule ID and reason. Skip only for a documented platform limitation below or a missing applicable capability above, including sync_storage for C-ERR-6 when synchronous writes are unavailable. | SDK design §3 |
+| C-PLAT-14 | MUST | Declare each skip by rule ID and reason. Skip only for a documented platform limitation below or a missing applicable capability above, including sync_storage for C-ERR-6 when synchronous writes are unavailable. From contract 1.3 a rule of C-PERF, C-HANG or C-ATT, or C-NAT-2 or C-NAT-4, may also be skipped for a missing capability or a cell that the health telemetry table marks n/a or cannot. | SDK design §3 |
 
 Native-only tests cover C-PLAT-11. The adapter can request manual capture only.
+
+Declare a 1.3 capability, or send a frame kind, only once the SDK's own tests show it produces it.
 
 | Capability | Meaning |
 |---|---|
@@ -235,6 +237,17 @@ Native-only tests cover C-PLAT-11. The adapter can request manual capture only.
 | `per_request` | The runtime may freeze or end work after a response (Workers, PHP). C-SRV-8 applies. |
 | `signals` | A long-lived process with termination signals (Node, Deno, Bun, Python, Go, Ruby, Elixir, Rust). C-SRV-7's signal clause applies. |
 | `context` | C-SRV-6 is implemented. |
+| `app_start` | `$app_start` is measured. |
+| `screen_load` | `$screen_load` is measured. |
+| `web_vitals` | `$web_vitals` is measured (browsers and web views). |
+| `hangs` | A main-thread watchdog: `$hang` and C-HANG-1. |
+| `frames` | `$frame_stats` is measured. |
+| `network` | `$network_stats` is measured. |
+| `native_frames` | Native crashes are caught (C-NAT-4); `$modules` is sent (C-NAT-2). |
+| `exit_reasons` | The system's record of the previous exit is read (C-HANG-2). |
+| `screenshot` | Screenshots can be attached (C-ATT-2, -3, -5, -6). |
+| `masking` | The UI toolkit lets the SDK mask automatically, and C-ATT-5's pixel test applies. |
+| `logs` | Device logs can be attached. |
 
 ## Per-platform behaviour
 
@@ -252,3 +265,62 @@ Native-only tests cover C-PLAT-11. The adapter can request manual capture only.
 | Python, Go, Ruby, Elixir, Rust | Flush on normal exit (`atexit`, `at_exit`, application stop, `Drop` or an explicit shutdown) and SIGTERM where the runtime allows a handler without replacing the application's. Memory only. | Opt-in hooks per runtime. |
 
 INTERNAL choices include extension points (R27), integer versus floating representation of one (R28) and timer implementation (R33).
+
+## Health telemetry by SDK
+
+**What "ships on every platform" means here:** every feature, on every SDK **that exists today**, where the thing it measures exists and the platform lets an app
+measure it. A cell is one of:
+
+- **yes** — owed by that SDK in this release;
+- **n/a** — the thing does not exist there (a server draws no frames);
+- **cannot** — the thing exists but the platform gives an app no way to do it.
+
+`T` custom timings · `AS` app start · `SL` screen load · `WV` web vitals · `HG` hang · `FR` frame
+stats · `NW` network stats · `NC` native crash caught · `SY` symbol kind · `ANR` · `OOM` · `SH`
+screenshot (M = automatic masking, R = marked regions) · `LG` device log
+
+| SDK | T | AS | SL | WV | HG | FR | NW | NC | SY | ANR | OOM | SH | LG |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| JS web (+ react, vue, angular, svelte, script tag) | yes | n/a ¹ | yes | yes | number ² | cannot ³ | yes | n/a | source map | n/a | cannot | cannot ⁴ | console |
+| JS React Native (+ Expo) | yes | yes | yes | n/a | yes | yes | yes | yes ⁵ | source map, dSYM, R8, ELF | yes | yes | yes M | yes |
+| JS Electron | yes | yes | yes | yes | yes | cannot ³ | yes | cannot ⁶ | source map | n/a | yes | yes M ⁷ | yes |
+| JS server, node (Workers, Deno, Bun) | yes | n/a | n/a | n/a | n/a | n/a | n/a ⁸ | n/a | source map | n/a | cannot | n/a | n/a |
+| Kotlin Android | yes | yes | yes | n/a | yes | yes | yes | yes | R8, ELF | yes | yes ⁹ | yes M | yes |
+| Kotlin core (plain JVM) | yes | n/a | n/a | n/a | n/a | n/a | n/a ⁸ | n/a | R8 if obfuscated | n/a | cannot | n/a | n/a |
+| Swift iOS, macOS, tvOS, visionOS | yes | yes | yes | n/a | yes | yes | yes | yes | dSYM | n/a | probable | yes M | yes |
+| Swift watchOS | yes | yes | yes | n/a | cannot ¹⁰ | cannot ¹⁰ | yes | cannot ¹⁰ | dSYM | n/a | cannot | cannot ¹⁰ | yes |
+| .NET core | yes | n/a | n/a | n/a | n/a | n/a | n/a ⁸ | n/a | portable PDB | n/a | cannot | n/a | n/a |
+| Unity | yes | yes | yes (scene) | n/a | yes | yes | yes | yes ⁵ | IL2CPP, ELF, dSYM, PDB | yes | yes ⁵ | yes R | yes |
+| Dart core | yes | n/a | n/a | n/a | n/a | n/a | n/a ⁸ | n/a | Dart map | n/a | cannot | n/a | n/a |
+| Flutter | yes | yes | yes | n/a | yes | yes | yes | yes ⁵ | Dart symbols and map, dSYM, R8, ELF | yes | yes | yes M | yes |
+| Rust core | yes | n/a | n/a | n/a | n/a | n/a | n/a ⁸ | n/a | ELF, PDB, dSYM | n/a | cannot | n/a | n/a |
+| Rust Bevy | yes | yes | yes (state) | n/a | yes | yes | yes ¹² | yes | ELF, PDB, dSYM | n/a | cannot | yes R | yes |
+| Rust Tauri | yes | yes | yes | yes ¹³ | yes | cannot ³ | yes | yes (Rust side) | ELF, PDB, dSYM, source map | n/a | cannot | cannot ¹⁴ | yes |
+| Python, Go, Ruby, PHP, Elixir | yes | n/a | n/a | n/a | n/a | n/a | n/a ⁸ | n/a | n/a ¹⁵ | n/a | cannot | n/a | n/a |
+| Godot GDScript | yes | yes | yes (scene) | n/a | number | yes | yes ¹² | cannot ¹¹ | n/a ¹¹ | cannot ¹¹ | cannot | yes R | yes |
+| Lua: Defold (and plain Lua: custom timings only) | yes | yes | yes | n/a | number | yes | yes ¹² | yes ¹⁶ | ELF, dSYM, PDB | cannot | cannot | cannot ¹⁷ | yes |
+
+1. A page's start is what `$web_vitals` measures (TTFB, FCP, LCP).
+2. Long tasks, in Chromium browsers only; Safari and Firefox give a page no such report.
+3. Browsers and web views give a page no frame timings that work across engines. INP in
+   `$web_vitals` is the web's measure of the same thing.
+4. A page cannot photograph itself without asking the user for screen-sharing permission.
+5. Through the platform's own native SDK pieces (the Swift and Kotlin crash and exit code),
+   packaged inside this SDK.
+6. Electron's own native crashes are written as minidumps, a non-goal. The SDK reports "the
+   renderer or a child process is gone" with the reason Electron gives, and no stack.
+7. Attempted by element rectangles; shipped only if the masking pixel test passes, otherwise cannot.
+8. Server clients have custom timings only; requests and outgoing calls are not timed automatically.
+9. Android 11 and later; before that the system keeps no record.
+10. watchOS gives an app no crash hook, no way to watch its main thread and no way to capture its
+    screen. Unconfirmed.
+11. The add-on is script only, with no native layer, so it cannot catch the engine itself dying,
+    nor read Android's exit record. Script errors already arrive with file and line. Symbols can be
+    uploaded for engine builds made with them; Godot's stock export templates have none.
+12. No HTTP hook exists in the engine; the SDK ships a one-line wrapper for the engine's HTTP call.
+13. In the web view, by the web SDK.
+14. Tauri has no cross-platform way to capture its web view. Unconfirmed.
+15. Stacks are readable as they are; Go programs carry their own symbols.
+16. Defold keeps a record of the last crash with addresses and modules; the SDK reads it on the next
+    launch.
+17. Defold has no built-in screen capture without a native extension.
