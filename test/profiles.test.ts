@@ -37,9 +37,9 @@ test.each(['device', 'server'])('%s selects only its rules and preserves wire ar
   expect(lines).toEqual(profile === 'device' ? ['PASS device', 'PASS shared'] : ['PASS shared', 'PASS server'])
 })
 
-test('rejects contract 1.3', async () => {
+test('rejects contract 1.4', async () => {
   const lines: string[] = []
-  await run(fake + '1.3', [check('hello', 'version', async () => {})], line => lines.push(line))
+  await run(fake + '1.4', [check('hello', 'version', async () => {})], line => lines.push(line))
   expect(lines).toEqual(['FAIL hello version: invalid adapter hello'])
 })
 
@@ -76,4 +76,38 @@ test.each(['1.0', '1.1', '1.2', '1.2 server'])('%s gates endpoint commands and r
     }) },
   ], line => lines.push(line))
   expect(lines).toEqual(modern ? ['PASS sample', 'PASS resolution'] : ['PASS sample'])
+})
+
+test.each(['1.2', '1.3'])('%s runs scenarios up to its contract', async contract => {
+  const lines: string[] = []
+  await run(fake + contract, [
+    { minContract: '1.3', ...check('new', 'commands', async c => {
+      expect(await c.clock(50)).toBe('{"id":1,"cmd":"clock","advance_ms":50}')
+      expect(await c.screen('home')).toBe('{"id":2,"cmd":"screen","name":"home"}')
+    }) },
+    { minContract: '1.2', ...check('old', 'endpoint', async c => {
+      expect(JSON.parse(String(await c.init())).options.endpoint).toBe(c.server.url)
+    }) },
+  ], line => lines.push(line))
+  expect(lines).toEqual(contract === '1.2' ? ['PASS old'] : ['PASS new', 'PASS old'])
+})
+
+test('crash returns the exit and relaunches with the same state directory', async () => {
+  const command = `"${process.execPath}" -e '
+    const dir = process.env.DUCKPANEL_CONFORMANCE_STATE_DIR
+    console.log(JSON.stringify({hello:{sdk:"fake",version:"1",contract:"1.3",capabilities:[],skips:{}}}))
+    require("node:readline").createInterface({input:process.stdin}).on("line", line => {
+      const {id, cmd} = JSON.parse(line)
+      console.log(JSON.stringify({id, ok:true, value:[dir, process.pid]}))
+      if (cmd === "crash") process.exit(7)
+    })'`
+  const lines: string[] = []
+  await run(command, [check('crash', 'relaunch', async c => {
+    const before = await c.send('init')
+    expect(await c.crash()).toEqual({ code: 7, signal: null })
+    const after = await c.send('init')
+    expect(after).toEqual([c.adapter.stateDir, expect.any(Number)])
+    expect(after).not.toEqual(before)
+  })], line => lines.push(line))
+  expect(lines).toEqual(['PASS crash'])
 })

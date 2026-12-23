@@ -57,3 +57,32 @@ test('detects gzip by bytes and retains exact POST payloads regardless of header
     expect(server.requests().at(-1)).toMatchObject({ raw, body, method: 'POST', problems: [] })
   }
 })
+
+test('attachment policy selects error attachments only', async ({ onTestFinished }) => {
+  const server = await startServer()
+  onTestFinished(() => server.close())
+  const props = { $attachments: [{ id: 'a', kind: 'log', bytes: 3 }] }
+  const events = [{ event: '$error', props }, { event: 'other', props }]
+  const post = () => fetch(server.url + _url, {
+    method: 'POST', body: JSON.stringify({ ...body, events }),
+  }).then(r => r.text())
+  expect(await post()).toBe('{}')
+  server.attachments('all')
+  expect(await post()).toBe('{"ok":true,"attachments":[{"id":"a","token":"t-a"}]}')
+  server.attachments(() => [])
+  expect(await post()).toBe('{"ok":true,"attachments":[]}')
+})
+
+test('uploads have separate records and response modes', async ({ onTestFinished }) => {
+  const server = await startServer()
+  onTestFinished(() => server.close())
+  const url = '/v1/attachments/a?key=test'
+  const put = (prefix = '') => fetch(server.url + prefix + url, { method: 'PUT', body: 'abc' })
+  expect((await put()).status).toBe(200)
+  expect(server.requests()).toHaveLength(0)
+  expect(server.uploads()).toMatchObject([{ method: 'PUT', url, raw: Buffer.from('abc'),
+    headers: expect.any(Object), at: expect.any(Number) }])
+  server.uploadMode({ status: 503 }, 1)
+  expect((await put('/prefix')).status).toBe(503)
+  expect((await put()).status).toBe(200)
+})

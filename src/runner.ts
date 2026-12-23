@@ -15,7 +15,7 @@ type Context = {
 export type Scenario = {
   id: string
   rules: string[]
-  minContract?: '1.2'
+  minContract?: '1.2' | '1.3'
   profiles?: ('device' | 'server')[]
   needs?: string[]
   run(ctx: Context): Promise<void>
@@ -27,7 +27,7 @@ export async function run(command: string, scenarios: Scenario[], write: (line: 
   let profile: Context['adapter']['profile'] | undefined
   for (const scenario of scenarios) {
     const profiles = scenario.profiles ?? ['device']
-    if (contract && scenario.minContract && contract !== scenario.minContract) continue
+    if (contract && scenario.minContract && Number(contract) < Number(scenario.minContract)) continue
     if (profile && !profiles.includes(profile)) continue
     const server = await startServer()
     let dir: string | undefined
@@ -38,7 +38,7 @@ export async function run(command: string, scenarios: Scenario[], write: (line: 
       dir = await mkdtemp(join(tmpdir(), 'duckpanel-'))
       adapter = await startAdapter(command, dir, server.url)
       contract = adapter.hello.contract
-      if (scenario.minContract && contract !== scenario.minContract) continue
+      if (scenario.minContract && Number(contract) < Number(scenario.minContract)) continue
       profile = adapter.profile
       if (!profiles.includes(profile)) continue
       const { capabilities, skips: declared } = adapter.hello

@@ -3,7 +3,7 @@ import { check, shared } from './helpers.js'
 
 export const api = [
   check('C-API-1', 'public calls', async ({ adapter, init, send, track, flush }) => {
-    assert.ok(['1.0', '1.1', '1.2'].includes(adapter.hello.contract), 'contract ' + adapter.hello.contract)
+    assert.ok(['1.0', '1.1', '1.2', '1.3'].includes(adapter.hello.contract), 'contract ' + adapter.hello.contract)
     await init()
     await send('register', { props: { level: 1 } })
     await send('identify', { user_id: 'user' })

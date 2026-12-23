@@ -4,7 +4,7 @@ import { createInterface } from 'node:readline'
 type Hello = {
   sdk: string
   version: string
-  contract: '1.0' | '1.1' | '1.2'
+  contract: '1.0' | '1.1' | '1.2' | '1.3'
   capabilities: string[]
   skips: Record<string, string>
 }
@@ -55,7 +55,7 @@ export async function startAdapter(command: string, dir: string, endpoint: strin
         if (!pending) throw Error('unexpected adapter output')
         if (!hello) {
           const h = message.hello
-          if ((h?.contract !== '1.0' && h?.contract !== '1.1' && h?.contract !== '1.2') || typeof h.sdk !== 'string' || typeof h.version !== 'string' ||
+          if (!['1.0', '1.1', '1.2', '1.3'].includes(h?.contract) || typeof h.sdk !== 'string' || typeof h.version !== 'string' ||
               !Array.isArray(h.capabilities) || !h.capabilities.every((v: unknown) => typeof v === 'string') ||
               !h.skips || typeof h.skips !== 'object' || Array.isArray(h.skips) ||
               !Object.values(h.skips).every(v => typeof v === 'string' && v.trim()))
@@ -118,6 +118,12 @@ export async function startAdapter(command: string, dir: string, endpoint: strin
     },
     async terminate() {
       const result = await current.terminate()
+      current = await launch()
+      return result
+    },
+    async crash() {
+      await current.send('crash')
+      const result = await bounded(current.exited, 'crash')
       current = await launch()
       return result
     },

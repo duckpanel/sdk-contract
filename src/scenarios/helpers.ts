@@ -29,9 +29,13 @@ function client({ adapter, server }: Parameters<Scenario['run']>[0]) {
   }
   return {
     adapter, server, send, warnings, requests, batches, events, wait, flush,
+    uploads: server.uploads,
+    clock: (ms: number) => send('clock', { advance_ms: ms }),
+    screen: (name: string) => send('screen', { name }),
+    crash: adapter.crash,
     endpoint: (endpoint?: unknown) => send('endpoint', { endpoint }),
     init: (options: Props = {}, key = 'test') => send('init', {
-      key, options: adapter.hello.contract === '1.2' ? { endpoint: server.url, ...options } : options,
+      key, options: Number(adapter.hello.contract) >= 1.2 ? { endpoint: server.url, ...options } : options,
     }),
     track: (event: string, props: Props = {}, options: Props = {}, args: Props = {}) =>
       send('track', { event, props, options, ...args }),
