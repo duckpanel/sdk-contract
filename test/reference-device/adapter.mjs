@@ -97,7 +97,7 @@ function finishWindow() {
 
 function record(event, props, caller) {
   const summary = event === '$frame_stats' || event === '$network_stats'
-  queue.push({ event, distinct_id, time: Date.now(), props: { ...props, $platform: 'web', $session_id: summary ? undefined : session, ...caller } })
+  queue.push({ event, distinct_id, time: Date.now(), props: { ...props, $platform: 'web', ...(summary ? {} : { $session_id: session }), ...caller } })
 }
 
 async function flush() {
