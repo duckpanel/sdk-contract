@@ -116,7 +116,7 @@ duckpanel: ttl must be { months, weeks, days } in whole numbers, adding up to 1 
 |---|---|---|---|
 | C-TIME-1 | MUST | time(name) starts a timer. timeEnd(name, props) stops it and sends `$timing` with `$name`, `$duration_ms` (the elapsed whole milliseconds) and the caller's properties. Names follow C-WIRE-3. | contract 1.3 |
 | C-TIME-2 | MUST | timeEnd for a name that is not running warns and sends nothing. time for a running name restarts it with a warning. At most 100 timers run at once; time for another name warns and starts nothing. | contract 1.3 |
-| C-TIME-3 | MUST | Measure on a monotonic clock that changes to the wall clock cannot move. Drop a timing over 86,400,000 ms (24 hours) with a warning. | contract 1.3 |
+| C-TIME-3 | MUST | Measure on a monotonic clock that changes to the wall clock cannot move. Drop a timing over 86,400,000 ms (24 hours) with a warning. Where an engine gives scripts no monotonic clock, only a per-frame delta and a wall clock, the sum of the frame deltas is such a clock. On the first frame, or a frame whose delta is at or above the engine's cap, the SDK MAY add the wall-clock time since the previous frame (on the first frame, since the clock started) instead of the delta, but only when it is larger than the delta and at most 60,000 ms. Otherwise, also when the wall clock went back or jumped further, it adds the delta. Such a clock never goes back, a wall-clock change reaches it only within a frame that already stalled, and its resolution is one frame. | contract 1.3 |
 
 ## Performance
 
