@@ -27,6 +27,18 @@ test('number-only hangs skip scenarios that need a main-thread stack', async () 
   expect(result).toBe(0)
 }, 150_000)
 
+test('exit records respect disabled error capture', async () => {
+  const off = hangs.filter(s => s.id === 'off')
+  const lines: string[] = []
+  const adapter = 'node test/reference-device/adapter.mjs'
+  expect(await run(adapter, off, line => lines.push(line))).toBe(0)
+  expect(lines).toEqual(['PASS C-HANG-2'])
+
+  lines.length = 0
+  expect(await run(adapter + ' --exit-ignores-capture', off, line => lines.push(line))).toBe(1)
+  expect(lines).toEqual([expect.stringMatching(/^FAIL C-HANG-2 /)])
+}, 150_000)
+
 test('attachment callback flags must match the error report', async () => {
   const veto = attachments.filter(s => s.id === 'veto')
   const lines: string[] = []

@@ -11,6 +11,7 @@ const refused = new Set(['$error', '$timing', '$app_start', '$screen_load', '$we
 const idFile = join(process.env.DUCKPANEL_CONFORMANCE_STATE_DIR, 'anonymous')
 const crashFile = join(process.env.DUCKPANEL_CONFORMANCE_STATE_DIR, 'crash')
 const hangErrors = !process.argv.includes('--hang-number')
+const exitIgnoresCapture = process.argv.includes('--exit-ignores-capture')
 const logs = !process.argv.includes('--no-logs')
 const fatalUnhandled = process.argv.includes('--fatal-unhandled')
 const infoDisagrees = process.argv.includes('--info-disagrees')
@@ -244,9 +245,8 @@ function report(type, mechanism, fatal, frames = []) {
 
 function readExit() {
   if (existsSync(exitFile)) {
-    const reason = readFileSync(exitFile, 'utf8')
-    unlinkSync(exitFile)
-    if (options.capture_errors !== false && !optedOut) {
+    if ((options.capture_errors !== false || exitIgnoresCapture) && !optedOut) {
+      const reason = readFileSync(exitFile, 'utf8')
       if (reason === 'anr') report('ANR', 'anr', true)
       else if (reason === 'exit') report(reason, 'exit', true)
       else {
@@ -254,6 +254,7 @@ function readExit() {
         if (reason === 'oom_probable') queue.at(-1).props.$probable = true
       }
     }
+    unlinkSync(exitFile)
   } else if (hangErrors && existsSync(hangFile) && options.capture_errors !== false && !optedOut && options.performance?.hangs !== false) {
     queue.push(JSON.parse(readFileSync(hangFile, 'utf8')))
   }

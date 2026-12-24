@@ -81,6 +81,14 @@ export const hangs: Scenario[] = [
       if (reason === 'oom_probable') assert.equal(p.$probable, true)
     }
   }, 'exit_reasons'),
+  check('C-HANG-2', 'off', async ({ init, send, adapter, track, flush }) => {
+    await init({ capture_errors: false })
+    await send('last_exit', { reason: 'anr' })
+    await adapter.restart()
+    await init({ capture_errors: false })
+    await track('probe')
+    assert.deepEqual((await flush()).map(e => e.event), ['probe'])
+  }, 'exit_reasons'),
   check('C-HANG-2', 'record wins', async ({ init, send, adapter, flush }) => {
     await init()
     await send('perf_hang', { duration_ms: 2500, recovers: false })
