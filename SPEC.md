@@ -155,7 +155,7 @@ Performance events begin with `$`, so C-TTL-6 applies: only an init lifetime rea
 | ID | Level | Behaviour | Source |
 |---|---|---|---|
 | C-NAT-1 | MUST | Each $frames entry has one of three kinds, named by `kind`. `text`, also when `kind` is absent, has function, file, line and column. `native` has `addr`, the instruction address as lower-case hex text with `0x`, and `module`, an index into $modules. `dotnet` has `module`, `token`, the method's metadata token as an integer, and `il`, the IL offset as an integer. Every kind may carry function and in_app. A stack may mix kinds. Send only the crashing thread, or the main thread for a hang. Where the device can name a system function, send that name. See the [frame fixtures](fixtures/requests). | contract 1.3 |
-| C-NAT-2 | MUST | $modules lists each module that a native or dotnet frame points into, and no other. Each entry has `name`, `base` (the load address, as in C-NAT-1) for a native module, and `debug_id` and `arch` where the platform records them. A Mach-O UUID and a PDB or portable PDB GUID are UUID text; a PDB age or portable PDB stamp follows after `-` in lower-case hex. An ELF build id is lower-case hex. | contract 1.3 |
+| C-NAT-2 | MUST | $modules lists each module that a native or dotnet frame points into, and no other. Each entry has `name`, `base` (the load address, as in C-NAT-1) for a native module, and `debug_id` and `arch` where the platform records them. A Mach-O UUID and a PDB or portable PDB GUID are UUID text; a PDB age or portable PDB stamp follows after `-` in lower-case hex. An ELF build id is lower-case hex. An SDK never invents a `debug_id` or `arch` the platform did not record. A module without a `debug_id` can be grouped by module and offset but not symbolicated. | contract 1.3 |
 | C-NAT-3 | MUST | Send $mechanism on every report: `exception` for a thrown or captured error, `signal` for a native crash, and `hang`, `anr`, `oom` or `exit` as C-HANG says. Add `$probable: true` to an `oom` that was deduced rather than recorded. | contract 1.3 |
 | C-NAT-4 | MUST | `native_frames` catches native crashes. The handler does only what is safe during a crash: it writes to a file opened beforehand, allocates no memory and takes no locks. It then calls the previous handler, so the system's crash report and other tools still work. Send the report on the next launch with $handled false, $fatal true and $mechanism `signal`. | contract 1.3 |
 
@@ -300,7 +300,7 @@ screenshot (M = automatic masking, R = marked regions) · `LG` device log
 | Rust Tauri | yes | yes | yes | yes ¹³ | yes | cannot ³ | yes | yes (Rust side) | ELF, PDB, dSYM, source map | n/a | cannot | cannot ¹⁴ | yes |
 | Python, Go, Ruby, Elixir (server and device clients), PHP (server) | yes | n/a | n/a | n/a | n/a | n/a | n/a ⁸ | n/a | n/a ¹⁵ | n/a | cannot | n/a | n/a |
 | Godot GDScript | yes | yes | yes (scene) | n/a | number | yes | yes ¹² | cannot ¹¹ | n/a ¹¹ | cannot ¹¹ | cannot | yes R | yes |
-| Lua: Defold (and plain Lua: custom timings only) | yes | yes | yes | n/a | number | yes | yes ¹² | yes ¹⁶ | ELF, dSYM, PDB | cannot | cannot | cannot ¹⁷ | yes |
+| Lua: Defold (and plain Lua: custom timings only) | yes | yes | yes | n/a | number | yes | yes ¹² | yes ¹⁶ | none ¹⁶ | cannot | cannot | cannot ¹⁷ | yes |
 
 1. A page's start is what `$web_vitals` measures (TTFB, FCP, LCP).
 2. Long tasks, in Chromium browsers only; Safari and Firefox give a page no such report.
@@ -325,5 +325,6 @@ screenshot (M = automatic masking, R = marked regions) · `LG` device log
 14. Tauri has no cross-platform way to capture its web view. Unconfirmed.
 15. Stacks are readable as they are; Go programs carry their own symbols.
 16. Defold keeps a record of the last crash with addresses and modules; the SDK reads it on the next
-    launch.
+    launch. Reports are grouped by module and offset, not symbolicated: the engine's crash record
+    carries no debug id.
 17. Defold has no built-in screen capture without a native extension.
