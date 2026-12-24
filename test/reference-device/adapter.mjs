@@ -11,6 +11,7 @@ const refused = new Set(['$error', '$timing', '$app_start', '$screen_load', '$we
 const idFile = join(process.env.DUCKPANEL_CONFORMANCE_STATE_DIR, 'anonymous')
 const crashFile = join(process.env.DUCKPANEL_CONFORMANCE_STATE_DIR, 'crash')
 const hangErrors = !process.argv.includes('--hang-number')
+const logs = !process.argv.includes('--no-logs')
 const fatalUnhandled = process.argv.includes('--fatal-unhandled')
 const infoDisagrees = process.argv.includes('--info-disagrees')
 const hangFile = join(process.env.DUCKPANEL_CONFORMANCE_STATE_DIR, 'hang')
@@ -439,7 +440,7 @@ function command(call) {
 reply({ hello: {
   sdk: sdk.name, version: sdk.version, contract: '1.3', skips: {},
   capabilities: ['lifecycle', 'app_start', 'screen_load', 'web_vitals', 'hangs', ...(hangErrors ? ['hang_errors'] : []),
-    'frames', 'network', 'native_frames', 'exit_reasons', 'screenshot', 'masking', 'logs'],
+    'frames', 'network', 'native_frames', 'exit_reasons', 'screenshot', 'masking', ...(logs ? ['logs'] : [])],
 } })
 for await (const line of createInterface({ input: process.stdin })) {
   const call = JSON.parse(line)

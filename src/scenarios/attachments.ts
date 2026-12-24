@@ -179,6 +179,11 @@ export const attachments: Scenario[] = [
     assert.match(lines.pop()!, /^é{1,1024}$/)
     assert.deepEqual(lines, log.slice(100))
   }, 'logs'),
+  check('C-ATT-4', 'screenshot veto', async c => {
+    await setup(c, { ...shot, before_attachment: 'test' })
+    await c.screen('Home')
+    await capture(c)
+  }, 'screenshot'),
   check('C-ATT-4', 'veto', async c => {
     await setup(c, { ...shot, attach_logs: true, before_attachment: 'test' })
     await c.screen('Home')
@@ -190,5 +195,5 @@ export const attachments: Scenario[] = [
       kind: 'log', screen_name: 'Home', error_type: item?.props.$error_type,
       handled: item?.props.$handled, fatal: item?.props.$fatal, count: 2,
     })
-  }, 'screenshot', 'logs'),
+  }, 'logs'),
 ].map(s => ({ ...s, minContract: '1.3' }))

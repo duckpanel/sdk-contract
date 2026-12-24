@@ -38,3 +38,11 @@ test('attachment callback flags must match the error report', async () => {
   expect(await run(adapter + ' --info-disagrees', veto, line => lines.push(line))).toBe(1)
   expect(lines).toEqual([expect.stringMatching(/^FAIL C-ATT-4 /)])
 }, 150_000)
+
+test('screenshots without logs still exercise the attachment veto', async () => {
+  const veto = attachments.filter(s => s.rules.includes('C-ATT-4'))
+  const lines: string[] = []
+  const result = await run('node test/reference-device/adapter.mjs --no-logs', veto, line => lines.push(line))
+  expect(lines).toEqual(['PASS C-ATT-4'])
+  expect(result).toBe(0)
+}, 150_000)
