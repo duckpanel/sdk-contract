@@ -21,21 +21,21 @@
             "kind": "text",
             "function": "Main.fail",
             "in_app": true,
-            "file": "/app/Main.java",
+            "file": "/Main.java",
             "line": 2
           },
           {
             "kind": "text",
             "function": "Main.load",
             "in_app": true,
-            "file": "/app/Main.java",
+            "file": "/Main.java",
             "line": 3
           },
           {
             "kind": "text",
             "function": "Main.main",
             "in_app": true,
-            "file": "/app/Main.java",
+            "file": "/Main.java",
             "line": 4
           }
         ],

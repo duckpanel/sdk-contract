@@ -21,21 +21,21 @@
             "kind": "text",
             "function": "fail",
             "in_app": true,
-            "file": "/app/main.gd",
+            "file": "/main.gd",
             "line": 4
           },
           {
             "kind": "text",
             "function": "load_data",
             "in_app": true,
-            "file": "/app/main.gd",
+            "file": "/main.gd",
             "line": 6
           },
           {
             "kind": "text",
             "function": "_initialize",
             "in_app": true,
-            "file": "/app/main.gd",
+            "file": "/main.gd",
             "line": 8
           }
         ],

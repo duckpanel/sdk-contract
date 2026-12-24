@@ -21,21 +21,21 @@
             "kind": "text",
             "function": "Object#fail",
             "in_app": true,
-            "file": "/app/main.rb",
+            "file": "/main.rb",
             "line": 1
           },
           {
             "kind": "text",
             "function": "Object#load",
             "in_app": true,
-            "file": "/app/main.rb",
+            "file": "/main.rb",
             "line": 2
           },
           {
             "kind": "text",
             "function": "<main>",
             "in_app": true,
-            "file": "/app/main.rb",
+            "file": "/main.rb",
             "line": 3
           }
         ],

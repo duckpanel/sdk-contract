@@ -21,21 +21,21 @@
             "kind": "text",
             "function": "Probe.fail/0",
             "in_app": true,
-            "file": "/app/main.exs",
+            "file": "/main.exs",
             "line": 2
           },
           {
             "kind": "text",
             "function": "Probe.load/0",
             "in_app": true,
-            "file": "/app/main.exs",
+            "file": "/main.exs",
             "line": 3
           },
           {
             "kind": "text",
             "function": "Probe.start/0",
             "in_app": true,
-            "file": "/app/main.exs",
+            "file": "/main.exs",
             "line": 4
           }
         ],

@@ -21,7 +21,7 @@
             "kind": "text",
             "function": "fail",
             "in_app": true,
-            "file": "/app/main.dart",
+            "file": "/main.dart",
             "line": 1,
             "column": 13
           },
@@ -29,7 +29,7 @@
             "kind": "text",
             "function": "load",
             "in_app": true,
-            "file": "/app/main.dart",
+            "file": "/main.dart",
             "line": 2,
             "column": 13
           },
@@ -37,7 +37,7 @@
             "kind": "text",
             "function": "main",
             "in_app": true,
-            "file": "/app/main.dart",
+            "file": "/main.dart",
             "line": 3,
             "column": 13
           }

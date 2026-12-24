@@ -21,7 +21,7 @@
             "kind": "text",
             "function": "fail",
             "in_app": true,
-            "file": "/app/main.js",
+            "file": "/main.js",
             "line": 1,
             "column": 23
           },
@@ -29,7 +29,7 @@
             "kind": "text",
             "function": "load",
             "in_app": true,
-            "file": "/app/main.js",
+            "file": "/main.js",
             "line": 2,
             "column": 17
           },
@@ -37,7 +37,7 @@
             "kind": "text",
             "function": "start",
             "in_app": true,
-            "file": "/app/main.js",
+            "file": "/main.js",
             "line": 3,
             "column": 18
           }

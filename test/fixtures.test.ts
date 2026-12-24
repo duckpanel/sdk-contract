@@ -140,3 +140,12 @@ test.each([
     }
   }
 })
+
+test('device text fixtures carry no folder path', () => {
+  for (const name of ['js', 'python', 'ruby', 'elixir', 'dart', 'godot', 'defold', 'kotlin', 'react-native']) {
+    const { body } = request(`error-${name}-text.json`)
+    for (const { kind = 'text', file } of body.events[0].props.$frames) {
+      if (kind === 'text' && file !== undefined) expect(file, name).not.toMatch(/.[/\\]/)
+    }
+  }
+})

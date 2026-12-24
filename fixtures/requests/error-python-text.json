@@ -21,7 +21,7 @@
             "kind": "text",
             "function": "fail",
             "in_app": true,
-            "file": "/app/main.py",
+            "file": "/main.py",
             "line": 1,
             "column": 12
           },
@@ -29,7 +29,7 @@
             "kind": "text",
             "function": "load",
             "in_app": true,
-            "file": "/app/main.py",
+            "file": "/main.py",
             "line": 2,
             "column": 12
           },
@@ -37,7 +37,7 @@
             "kind": "text",
             "function": "start",
             "in_app": true,
-            "file": "/app/main.py",
+            "file": "/main.py",
             "line": 3,
             "column": 13
           }

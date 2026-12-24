@@ -21,21 +21,21 @@
             "kind": "text",
             "function": "fail",
             "in_app": true,
-            "file": "/app/main.lua",
+            "file": "/main.lua",
             "line": 1
           },
           {
             "kind": "text",
             "function": "load",
             "in_app": true,
-            "file": "/app/main.lua",
+            "file": "/main.lua",
             "line": 2
           },
           {
             "kind": "text",
             "function": "<main>",
             "in_app": true,
-            "file": "/app/main.lua",
+            "file": "/main.lua",
             "line": 3
           }
         ],
