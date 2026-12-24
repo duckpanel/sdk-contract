@@ -187,7 +187,8 @@ export const attachments: Scenario[] = [
     const line = gunzipSync((await upload(c)).raw).toString()
     assert.ok(!line.includes('\n'))
     assert.deepEqual(JSON.parse(line), {
-      kind: 'log', screen_name: 'Home', error_type: item?.props.$error_type, handled: false, fatal: false, count: 2,
+      kind: 'log', screen_name: 'Home', error_type: item?.props.$error_type,
+      handled: item?.props.$handled, fatal: item?.props.$fatal, count: 2,
     })
   }, 'screenshot', 'logs'),
 ].map(s => ({ ...s, minContract: '1.3' }))

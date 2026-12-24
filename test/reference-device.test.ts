@@ -2,6 +2,7 @@ import { expect, test } from 'vitest'
 import { run } from '../src/runner.js'
 import { scenarios } from '../src/scenarios/index.js'
 import { hangs } from '../src/scenarios/hangs.js'
+import { attachments } from '../src/scenarios/attachments.js'
 
 test('reference device passes every contract 1.3 device scenario', async () => {
   const device = scenarios.filter(s => s.minContract === '1.3' && (s.profiles ?? ['device']).includes('device'))
@@ -24,4 +25,16 @@ test('number-only hangs skip scenarios that need a main-thread stack', async () 
     'SKIP C-ATT-2 missing capability hang_errors',
   ])
   expect(result).toBe(0)
+}, 150_000)
+
+test('attachment callback flags must match the error report', async () => {
+  const veto = attachments.filter(s => s.id === 'veto')
+  const lines: string[] = []
+  const adapter = 'node test/reference-device/adapter.mjs'
+  expect(await run(adapter + ' --fatal-unhandled', veto, line => lines.push(line))).toBe(0)
+  expect(lines).toEqual(['PASS C-ATT-4'])
+
+  lines.length = 0
+  expect(await run(adapter + ' --info-disagrees', veto, line => lines.push(line))).toBe(1)
+  expect(lines).toEqual([expect.stringMatching(/^FAIL C-ATT-4 /)])
 }, 150_000)

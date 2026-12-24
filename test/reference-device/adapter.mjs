@@ -11,6 +11,8 @@ const refused = new Set(['$error', '$timing', '$app_start', '$screen_load', '$we
 const idFile = join(process.env.DUCKPANEL_CONFORMANCE_STATE_DIR, 'anonymous')
 const crashFile = join(process.env.DUCKPANEL_CONFORMANCE_STATE_DIR, 'crash')
 const hangErrors = !process.argv.includes('--hang-number')
+const fatalUnhandled = process.argv.includes('--fatal-unhandled')
+const infoDisagrees = process.argv.includes('--info-disagrees')
 const hangFile = join(process.env.DUCKPANEL_CONFORMANCE_STATE_DIR, 'hang')
 const exitFile = join(process.env.DUCKPANEL_CONFORMANCE_STATE_DIR, 'exit')
 let hangThreshold, lastHang = -Infinity
@@ -57,10 +59,10 @@ function discard(id) {
   held.delete(id)
 }
 
-function attachments(unhandled) {
-  if (!unhandled && options.attach_on !== 'all') return
+function attachments({ $handled, $fatal }) {
+  if ($handled && options.attach_on !== 'all') return
   const list = []
-  const info = { screen_name: screen, error_type: 'Error', handled: !unhandled, fatal: false }
+  const info = { screen_name: screen, error_type: 'Error', handled: $handled, fatal: infoDisagrees ? !$fatal : $fatal }
   function hold(kind, data, type) {
     let total = data.length
     for (const item of held.values()) total += item.data.length
@@ -407,14 +409,16 @@ function command(call) {
     case 'mark_no_capture':
       noCapture = call.on
       return
-    case 'capture_error':
+    case 'capture_error': {
       if (optedOut || options.capture_errors === false) return
-      return record('$error', {
+      const props = {
         ...registered, $error_type: 'Error', $error_message: call.message, $handled: !call.unhandled,
-        $attachments: attachments(call.unhandled),
-        $fatal: false, $mechanism: 'exception', $context: call.context, $screen_name: screen,
+        $fatal: fatalUnhandled && !!call.unhandled, $mechanism: 'exception', $context: call.context, $screen_name: screen,
         $trail: trail.slice(), $frames: [], $environment: options.environment ?? 'production', $release: options.release,
-      })
+      }
+      props.$attachments = attachments(props)
+      return record('$error', props)
+    }
     case 'time':
       if (!name || typeof name !== 'string' || [...name].length > 255) return warn('invalid timer name')
       if (timers.has(name)) warn('timer restarted')
