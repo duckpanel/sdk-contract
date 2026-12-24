@@ -89,4 +89,14 @@ export const hangs: Scenario[] = [
     await init()
     fatal(await flush(), 'ANR', 'anr')
   }, 'hangs', 'hang_errors', 'exit_reasons'),
+  check('C-HANG-2', 'crash wins', async ({ init, send, crash, flush, wait, events }) => {
+    await init()
+    await send('last_exit', { reason: 'exit' })
+    await crash()
+    await init()
+    await flush()
+    const errors = () => events().filter(e => e.event === '$error')
+    await wait(() => errors().length > 1, 300, false)
+    assert.deepEqual(errors().map(e => e.props.$mechanism), ['signal'])
+  }, 'native_frames', 'exit_reasons'),
 ].map(s => ({ ...s, minContract: '1.3' }))

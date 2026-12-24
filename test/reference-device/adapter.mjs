@@ -270,6 +270,7 @@ function command(call) {
       optedOut = options.opt_out_by_default ?? false
       if (existsSync(idFile)) distinct_id = readFileSync(idFile, 'utf8')
       else newIdentity()
+      if (existsSync(crashFile) && existsSync(exitFile)) unlinkSync(exitFile)
       readExit()
       if (existsSync(crashFile)) {
         queue.push(JSON.parse(readFileSync(crashFile, 'utf8')))
