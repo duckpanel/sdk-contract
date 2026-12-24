@@ -11,46 +11,76 @@
       "time": 1773100800000,
       "distinct_id": "user-1",
       "props": {
+        "$app_version": "1.0.0",
         "$platform": "android",
         "$os": "android",
+        "$os_version": "17",
+        "$device_model": "sdk_gphone64_arm64",
+        "$screen": "411x914",
+        "$locale": "en-US",
         "$session_id": "session-1",
         "$error_type": "SIGSEGV",
         "$error_message": "Invalid memory access",
+        "$handled": false,
+        "$fatal": true,
+        "$mechanism": "signal",
         "$frames": [
           {
             "kind": "native",
-            "addr": "0x710100213c",
+            "addr": "0x7bc006771c",
             "module": 0,
             "in_app": true
           },
           {
             "kind": "native",
-            "addr": "0x71010036a0",
+            "addr": "0x7bc0067734",
             "module": 0,
             "in_app": true
           },
           {
             "kind": "native",
-            "addr": "0x7101004138",
+            "addr": "0x7bc006774c",
             "module": 0,
             "in_app": true
+          },
+          {
+            "kind": "native",
+            "addr": "0x7c566b03a4",
+            "module": 1,
+            "in_app": false
           }
         ],
-        "$trail": [],
-        "$handled": false,
-        "$fatal": true,
-        "$environment": "production",
-        "$mechanism": "signal",
         "$modules": [
           {
             "name": "libapp.so",
-            "base": "0x7101000000",
-            "debug_id": "95d06161067d454cbbaa1f3a958227a0",
-            "arch": "arm64"
+            "base": "0x7bc0067000",
+            "arch": "arm64",
+            "debug_id": "4c1d6e2a9b7f03581e6a2d4c8b0f7e3a5d9c1b26"
+          },
+          {
+            "name": "libart.so",
+            "base": "0x7c56400000",
+            "arch": "arm64",
+            "debug_id": "e65c6c7e332651ccb61659e8a99bbbd5"
           }
-        ]
+        ],
+        "$trail": [
+          {
+            "t": 1773100796434,
+            "kind": "screen",
+            "message": "MainActivity"
+          },
+          {
+            "t": 1773100799496,
+            "kind": "screen",
+            "message": "Native"
+          }
+        ],
+        "$environment": "production",
+        "$screen_name": "Native",
+        "$repeats": 0
       }
     }
   ],
-  "_source": "constructed: Android NDK tombstone with rebased PCs; replace with a captured stack in the family's crash plan"
+  "_source": "captured: Android 17 emulator, arm64, NDK SIGSEGV in an app library, saved by the signal handler and sent on the next launch"
 }
