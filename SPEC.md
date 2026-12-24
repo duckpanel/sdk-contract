@@ -122,6 +122,8 @@ duckpanel: ttl must be { months, weeks, days } in whole numbers, adding up to 1 
 
 Performance events are `$timing` and the six automatic events below. Summary events are `$frame_stats` and `$network_stats`. Durations are whole milliseconds, rounded to the nearest. A half rounds up, for every value this contract rounds. The summary window is 60,000 ms. It is a contract constant: changing it is a new contract version.
 
+On return from the background, the SDK MAY omit the first frame from frame samples (`$frame_stats`) and hang detection (`$hang` and C-HANG-1) even if its delta advances the SDK's clock under C-TIME-3.
+
 | Event | Capability | Sent | Fields | Limits |
 |---|---|---|---|---|
 | `$timing` | — | C-TIME-1, C-SRV-11 | `$name` text, `$duration_ms` integer | over 24 hours dropped |
