@@ -125,12 +125,14 @@ Performance events are `$timing` and the six automatic events below. Summary eve
 | Event | Capability | Sent | Fields | Limits |
 |---|---|---|---|---|
 | `$timing` | — | C-TIME-1, C-SRV-11 | `$name` text, `$duration_ms` integer | over 24 hours dropped |
-| `$app_start` | `app_start` | once per launch when the first frame is drawn, and on each return from the background | `$duration_ms` integer, `$start_kind` `cold` (process started) or `warm` (resumed) | over 60,000 ms dropped |
+| `$app_start` | `app_start` | once per launch when the first frame is drawn, and on each return from the background where applicable (see below) | `$duration_ms` integer, `$start_kind` `cold` (process started) or `warm` (resumed) | over 60,000 ms dropped |
 | `$screen_load` | `screen_load` | when a screen draws its first frame after screen(name) | `$screen_name` text, `$duration_ms` integer | over 60,000 ms dropped; at most 60 in any 60,000 ms |
 | `$web_vitals` | `web_vitals` | once per page load, when the page is hidden or left | `$page` text (C-PERF-5's route rule), `$lcp_ms`, `$inp_ms`, `$fcp_ms`, `$ttfb_ms` integers, `$cls_milli` integer (layout shift × 1,000, rounded); a value the browser did not give is omitted | one per page load |
 | `$hang` | `hangs` | the main thread did not respond for at least `hang_threshold_ms` (default 500, clamped to at least 250 with a warning), sent when it recovers | `$duration_ms` integer, `$screen_name` text when known | at most one in any 10,000 ms |
 | `$frame_stats` | `frames` | C-PERF-3 | `$scene` text, `$buckets` (frame ladder) | 10 scenes per window |
 | `$network_stats` | `network` | C-PERF-3 | `$endpoint` text, `$method` text, `$buckets` (call ladder), `$failed` integer | 50 endpoint and method pairs per window |
+
+On phones, tablets, TVs, headsets and watches, the SDK sends a `warm` start on each return from the background. On desktop and in a browser, there is no background in this sense. The SDK may omit `warm` starts or send one for a resume it describes in its README, such as restoring a minimised window.
 
 `$buckets` holds 16 nonnegative integers. Entry *i* counts values above bound *i*−1 and at most bound *i*. The last entry counts values above the fifteenth bound.
 
