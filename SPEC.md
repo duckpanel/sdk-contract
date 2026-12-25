@@ -252,6 +252,7 @@ Declare a 1.3 capability, or send a frame kind, only once the SDK's own tests sh
 | `network` | `$network_stats` is measured. |
 | `native_frames` | Native crashes are caught (C-NAT-4); `$modules` is sent (C-NAT-2). |
 | `exit_reasons` | The system's record of the previous exit is read (C-HANG-2). |
+| `previous_run` | Reports about an earlier run carry that run's values and `time` (C-ERR-6). Declared once every next-launch path the SDK has does so. |
 | `screenshot` | Screenshots can be attached (C-ATT-2, -3, -5, -6). |
 | `masking` | The UI toolkit lets the SDK mask automatically, and C-ATT-5's pixel test applies. |
 | `logs` | Device logs can be attached. |

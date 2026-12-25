@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { setTimeout as delay } from 'node:timers/promises'
 import { check, shared } from './helpers.js'
 
 function handled(event: string, props: Record<string, unknown>) {
@@ -9,6 +10,36 @@ function handled(event: string, props: Record<string, unknown>) {
   assert.equal(props.$fatal, false)
   assert.ok(Array.isArray(props.$trail) && Array.isArray(props.$frames))
   return props.$frames
+}
+
+type Client = Parameters<Parameters<typeof check>[2]>[0]
+
+// A report about an earlier run carries that run's values and the time it died (C-ERR-6).
+// A value the SDK did not save may be absent; the new run's value never.
+function previousRun(after: string, need: string, death: (c: Client) => Promise<unknown>) {
+  return check('C-ERR-6', 'previous run after ' + after, async c => {
+    const { init, screen, track, flush, events, wait } = c
+    const before = { $release: 'r1', $app_version: '1.0.0', $environment: 'staging' }
+    await init({ release: 'r1', app_version: '1.0.0', environment: 'staging' })
+    await screen('Play')
+    await track('before')
+    const $session_id = (await flush()).find(e => e.event === 'before')!.props.$session_id
+    const t0 = Date.now()
+    await death(c)
+    const t1 = Date.now()
+    await delay(1500)
+    await init({ release: 'r2', app_version: '2.0.0', environment: 'production' })
+    await track('after')
+    await c.send('flush')
+    const recovered = () => events().find(e => e.event === '$error' && e.props.$fatal === true)
+    await wait(() => !!recovered())
+    const { time, props } = recovered()!
+    for (const [key, value] of Object.entries({ ...before, $session_id, $screen_name: 'Play' }))
+      if (props[key] !== undefined) assert.equal(props[key], value, key + ' is not the earlier run\'s')
+    const trail = (props.$trail ?? []) as Record<string, unknown>[]
+    assert.ok(!trail.some(crumb => crumb.message === 'after'), 'trail holds the new run\'s crumb')
+    assert.ok(time >= t0 - 1000 && time <= t1, `time ${time} is not in the earlier run (${t0}..${t1})`)
+  }, 'previous_run', need)
 }
 
 const additions = [
@@ -62,6 +93,15 @@ const additions = [
     const used = new Set($frames.filter(f => f.kind === 'native' || f.kind === 'dotnet').map(f => f.module))
     assert.equal(used.size, $modules.length)
   }, 'native_frames'), rules: ['C-NAT-2', 'C-NAT-4'] },
+  previousRun('crash', 'native_frames', ({ crash }) => crash()),
+  previousRun('hang', 'hang_errors', async ({ send, adapter }) => {
+    await send('perf_hang', { duration_ms: 2500, recovers: false })
+    await adapter.kill()
+  }),
+  previousRun('exit', 'exit_reasons', async ({ send, adapter }) => {
+    await send('last_exit', { reason: 'exit' })
+    await adapter.restart()
+  }),
 ]
 
 export const errors = [

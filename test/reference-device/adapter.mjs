@@ -17,6 +17,12 @@ const fatalUnhandled = process.argv.includes('--fatal-unhandled')
 const infoDisagrees = process.argv.includes('--info-disagrees')
 const hangFile = join(process.env.DUCKPANEL_CONFORMANCE_STATE_DIR, 'hang')
 const exitFile = join(process.env.DUCKPANEL_CONFORMANCE_STATE_DIR, 'exit')
+const runFile = join(process.env.DUCKPANEL_CONFORMANCE_STATE_DIR, 'run')
+const previousRun = !process.argv.includes('--no-previous-run')
+const recoverNow = process.argv.includes('--recover-now')
+const recoverNewRun = process.argv.includes('--recover-new-run')
+const recoverNewEnvironment = process.argv.includes('--recover-new-environment')
+const recoverUnsaved = process.argv.includes('--recover-unsaved')
 let hangThreshold, lastHang = -Infinity
 const queue = []
 const timers = new Map()
@@ -239,24 +245,43 @@ function report(type, mechanism, fatal, frames = []) {
   record('$error', {
     ...registered, $error_type: type, $error_message: type, $mechanism: mechanism,
     $handled: false, $fatal: fatal, $frames: frames, $trail: trail.slice(), $screen_name: screen,
-    $environment: options.environment ?? 'production', $release: options.release,
+    $environment: options.environment ?? 'production', $release: options.release, $app_version: options.app_version,
   })
 }
 
-function readExit() {
+// A report about an earlier run, as a faulty SDK would send it when a test flag asks.
+function recovered(event) {
+  const { props } = event
+  if (recoverNow) event.time = Date.now()
+  if (recoverNewRun) Object.assign(props, { $release: options.release, $app_version: options.app_version })
+  if (recoverNewEnvironment) props.$environment = options.environment ?? 'production'
+  if (recoverUnsaved) {
+    for (const key of ['$release', '$app_version', '$environment', '$session_id', '$screen_name']) delete props[key]
+    props.$trail = []
+  }
+  queue.push(event)
+}
+
+function readExit(run) {
   if (existsSync(exitFile)) {
     if ((options.capture_errors !== false || exitIgnoresCapture) && !optedOut) {
-      const reason = readFileSync(exitFile, 'utf8')
+      const { reason, time } = JSON.parse(readFileSync(exitFile, 'utf8'))
       if (reason === 'anr') report('ANR', 'anr', true)
       else if (reason === 'exit') report(reason, 'exit', true)
       else {
         report('OutOfMemory', 'oom', true)
         if (reason === 'oom_probable') queue.at(-1).props.$probable = true
       }
+      // The exit record knows the run only from the run file: no trail or screen was saved.
+      const event = queue.pop()
+      event.time = time
+      Object.assign(event.props, { $release: run.release, $app_version: run.app_version,
+        $environment: run.environment, $session_id: run.session, $trail: [], $screen_name: undefined })
+      recovered(event)
     }
     unlinkSync(exitFile)
   } else if (hangErrors && existsSync(hangFile) && options.capture_errors !== false && !optedOut && options.performance?.hangs !== false) {
-    queue.push(JSON.parse(readFileSync(hangFile, 'utf8')))
+    recovered(JSON.parse(readFileSync(hangFile, 'utf8')))
   }
   if (existsSync(hangFile)) unlinkSync(hangFile)
 }
@@ -275,9 +300,11 @@ function command(call) {
       if (existsSync(idFile)) distinct_id = readFileSync(idFile, 'utf8')
       else newIdentity()
       if (existsSync(crashFile) && existsSync(exitFile)) unlinkSync(exitFile)
-      readExit()
+      readExit(existsSync(runFile) ? JSON.parse(readFileSync(runFile, 'utf8')) : {})
+      writeFileSync(runFile, JSON.stringify({ release: options.release, app_version: options.app_version,
+        environment: options.environment ?? 'production', session }))
       if (existsSync(crashFile)) {
-        queue.push(JSON.parse(readFileSync(crashFile, 'utf8')))
+        recovered(JSON.parse(readFileSync(crashFile, 'utf8')))
         unlinkSync(crashFile)
         return flush()
       }
@@ -323,7 +350,7 @@ function command(call) {
       trail.push({ time: Date.now(), kind: 'event', message: call.event, data: {} })
       return
     case 'last_exit':
-      return writeFileSync(exitFile, call.reason)
+      return writeFileSync(exitFile, JSON.stringify({ reason: call.reason, time: Date.now() }))
     case 'perf_hang': {
       if (optedOut || options.performance?.hangs === false) return
       const { duration_ms, recovers = true } = call
@@ -399,7 +426,7 @@ function command(call) {
       record('$error', {
         $error_type: 'SIGABRT', $error_message: 'Aborted', $handled: false, $fatal: true,
         $mechanism: 'signal', $screen_name: screen, $trail: trail.slice(),
-        $environment: options.environment ?? 'production', $release: options.release,
+        $environment: options.environment ?? 'production', $release: options.release, $app_version: options.app_version,
         $frames: ['0x100010', '0x100020'].map(addr => ({ kind: 'native', addr, module: 0 })),
         $modules: [{ name: 'libreference.so', base: '0x100000', debug_id: 'a'.repeat(40), arch: 'arm64' }],
       })
@@ -417,6 +444,7 @@ function command(call) {
         ...registered, $error_type: 'Error', $error_message: call.message, $handled: !call.unhandled,
         $fatal: fatalUnhandled && !!call.unhandled, $mechanism: 'exception', $context: call.context, $screen_name: screen,
         $trail: trail.slice(), $frames: [], $environment: options.environment ?? 'production', $release: options.release,
+        $app_version: options.app_version,
       }
       props.$attachments = attachments(props)
       return record('$error', props)
@@ -441,7 +469,8 @@ function command(call) {
 reply({ hello: {
   sdk: sdk.name, version: sdk.version, contract: '1.3', skips: {},
   capabilities: ['lifecycle', 'app_start', 'screen_load', 'web_vitals', 'hangs', ...(hangErrors ? ['hang_errors'] : []),
-    'frames', 'network', 'native_frames', 'exit_reasons', 'screenshot', 'masking', ...(logs ? ['logs'] : [])],
+    'frames', 'network', 'native_frames', 'exit_reasons', 'screenshot', 'masking', ...(logs ? ['logs'] : []),
+    ...(previousRun ? ['previous_run'] : [])],
 } })
 for await (const line of createInterface({ input: process.stdin })) {
   const call = JSON.parse(line)

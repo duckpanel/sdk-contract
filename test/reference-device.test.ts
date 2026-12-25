@@ -3,6 +3,7 @@ import { run } from '../src/runner.js'
 import { scenarios } from '../src/scenarios/index.js'
 import { hangs } from '../src/scenarios/hangs.js'
 import { attachments } from '../src/scenarios/attachments.js'
+import { errors } from '../src/scenarios/errors.js'
 
 test('reference device passes every contract 1.3 device scenario', async () => {
   const device = scenarios.filter(s => s.minContract === '1.3' && (s.profiles ?? ['device']).includes('device'))
@@ -57,4 +58,27 @@ test('screenshots without logs still exercise the attachment veto', async () => 
   const result = await run('node test/reference-device/adapter.mjs --no-logs', veto, line => lines.push(line))
   expect(lines).toEqual(['PASS C-ATT-4'])
   expect(result).toBe(0)
+}, 150_000)
+
+test('previous-run scenarios fail the new run\'s values or time and skip without the capability', async () => {
+  const previous = errors.filter(s => s.id.startsWith('previous run after '))
+  expect(previous.map(s => s.id)).toEqual(['previous run after crash', 'previous run after hang', 'previous run after exit'])
+  const adapter = 'node test/reference-device/adapter.mjs'
+  const lines: string[] = []
+  const runWith = async (flags: string, ids: string[]) => {
+    lines.length = 0
+    return run(adapter + flags, previous.filter(s => ids.includes(s.id)), line => lines.push(line))
+  }
+  expect(await runWith(' --recover-unsaved', previous.map(s => s.id))).toBe(0)
+  expect(lines).toEqual(['PASS C-ERR-6'])
+  expect(await runWith(' --recover-now', ['previous run after crash'])).toBe(1)
+  expect(lines).toEqual([expect.stringMatching(/^FAIL C-ERR-6 previous run after crash: time /)])
+  expect(await runWith(' --recover-now', ['previous run after exit'])).toBe(1)
+  expect(lines).toEqual([expect.stringMatching(/^FAIL C-ERR-6 previous run after exit: time /)])
+  expect(await runWith(' --recover-new-run', ['previous run after exit'])).toBe(1)
+  expect(lines).toEqual([expect.stringMatching(/^FAIL C-ERR-6 previous run after exit: \$release /)])
+  expect(await runWith(' --recover-new-environment', ['previous run after hang'])).toBe(1)
+  expect(lines).toEqual([expect.stringMatching(/^FAIL C-ERR-6 previous run after hang: \$environment /)])
+  expect(await runWith(' --no-previous-run', previous.map(s => s.id))).toBe(0)
+  expect(lines).toEqual(['SKIP C-ERR-6 missing capability previous_run'])
 }, 150_000)

@@ -109,7 +109,8 @@ test('performance scenarios are for 1.3 devices', () => {
 })
 
 test('new error scenarios require 1.3', () => {
-  for (const id of ['frame kinds', 'mechanism', '1.3 report', 'native crash'])
+  for (const id of ['frame kinds', 'mechanism', '1.3 report', 'native crash',
+    'previous run after crash', 'previous run after hang', 'previous run after exit'])
     expect(scenarios.find(s => s.id === id)?.minContract, id).toBe('1.3')
 })
 
