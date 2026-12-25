@@ -12,7 +12,7 @@ server. A server client meets the server rules and the shared rules listed in
 
 | ID | Level | Behaviour | Source |
 |---|---|---|---|
-| C-API-1 | MUST | State the supported contract version. Provide `init(project_key, options)`, where `options.endpoint` is optional. Where an API takes the endpoint by position, that argument may be omitted or empty. Provide track, identify, set_user_properties, set_once, increment, register, flush, reset, opt_out, opt_in, an opt-out query and capture_error where supported, and from contract 1.3 screen, time and timeEnd. Use idiomatic names, including hasOptedOut or is_opted_out. | R19, SDK design §2, contract 1.3 |
+| C-API-1 | MUST | State the supported contract version. Provide `init(project_key, options)`, where `options.endpoint` is optional. Where an API takes the endpoint by position, that argument may be omitted or empty. Provide track, identify, set_user_properties, set_once, increment, register, flush, reset, opt_out, opt_in, an opt-out query and capture_error where supported, and from contract 1.3 screen, time, timeEnd and group. Use idiomatic names, including hasOptedOut or is_opted_out. | R19, SDK design §2, contract 1.3 |
 | C-API-2 | MUST | Ignore a second init on the same client with a warning. Keep the first settings. | R20 |
 | C-API-3 | MUST | Ignore calls before init without throwing. | R21 |
 | C-API-4 | SHOULD | Warn on calls before init. | R21 |
@@ -112,6 +112,15 @@ duckpanel: ttl must be { months, weeks, days } in whole numbers, adding up to 1 
 | C-ERR-5 | MUST | Record tracked events in the trail. Crumbs carry `t` (the time, integer Unix milliseconds), kind (event, screen, log, network or custom), message and small data. Exclude network bodies, headers and query strings. Keep console capture off by default. From contract 1.3 a screen crumb taken from a route carries the normalised name of C-PERF-5. From contract 1.3 a network crumb for a `file:` URL carries `/` followed by its last path segment (`file:///Users/x/app/data.json` → `/data.json`), and `/` when the URL ends in `/`, in place of the URL. | observability §7 |
 | C-ERR-6 | MUST | With sync_storage persist captured errors before returning. Otherwise recover pending fatal reports on next launch where possible. A recovered report describes the run it came from. Any report sent on a later launch about an earlier run (a fatal error saved for the next launch, a native crash record, a saved hang, the system's exit or crash record) carries that run's $release, $app_version, $environment, $session_id and $screen_name and that run's breadcrumbs in $trail, never the new run's. A value the SDK did not save is left out, $environment included, and a trail it did not save is sent empty. Its `time` is when the crash, hang, error or exit happened in that run: a time the SDK saved with it, or the time the system's record gives (Android's exit records and tombstones give one). When there is neither, as for an out-of-memory kill the SDK deduced, `time` is the latest time the SDK saved while that run was alive (when it started, last went to the background or last wrote its state), and only when it saved none, the time the report is built. Its lifetime counts from that `time` (C-TTL-5). | R31, observability §7 |
 
+## Groups
+
+| ID | Level | Behaviour | Source |
+|---|---|---|---|
+| C-GRP-1 | MUST | From contract 1.3 `group(type, id, properties?)` makes `id` the current account of `type` and remembers it across launches, as the identity is saved (C-ID-1). Every event built under C-AUTO-3, `$error` included, then carries `$groups`, an object of each remembered type to its id; while none is remembered it carries no `$groups`. With properties the call also queues `$group_set` (C-GRP-2). `group(type, null)`, or the idiomatic absent id, forgets that type. Performance events, summary events and `$frustration` never carry `$groups`. | D1, contract 1.3 |
+| C-GRP-2 | MUST | A type is 1 to 40 characters of `a`–`z`, `0`–`9` and `_`. An id is nonempty text of at most 255 Unicode characters. At most five types are remembered or sent on one event. `$group_set` carries `$group_type`, `$group_id` and `$set`, an object of the properties under C-WIRE-3's limits. A call with an invalid type, id or properties, or one that would add a sixth type, warns and changes and sends nothing. | D1, contract 1.3 |
+| C-GRP-3 | MUST | reset forgets every account (C-ID-3). opt_out keeps them, and group while opted out is ignored (C-OPT-3). A report about an earlier run (C-ERR-6) carries the accounts saved with that run, and no `$groups` when none were saved. | D1, contract 1.3 |
+| C-GRP-4 | MUST | Server. A server client remembers no account. track accepts `groups` in its options, an object of type to id checked as C-GRP-2, and sends it as `$groups`; an invalid `groups` option warns and the event is sent without it. `group(distinct_id, type, id, properties)` queues `$group_set` for that distinct_id (C-SRV-3); without properties it sends nothing. | D1, contract 1.3 |
+
 ## Custom timings
 
 | ID | Level | Behaviour | Source |
@@ -194,7 +203,7 @@ A screenshot or a device log can be attached to an error report. The device list
 | ID | Level | Behaviour | Source |
 |---|---|---|---|
 | C-SRV-1 | MUST | Provide a server client as a separate type beside any device client, never as an init option. Its adapter declares capability `server`. Ship it in the same package as the device client where the family has one. | contract 1.1 |
-| C-SRV-2 | MUST | Provide init(project_key, options), track(distinct_id, event, props, options), set_user_properties, set_once and increment (each taking distinct_id first), capture_error(error, options with optional distinct_id and context), flush, shutdown and from contract 1.3 time (C-SRV-11). Use idiomatic names. Do not provide identify, reset, register, opt_out or opt_in. | contract 1.1, contract 1.3 |
+| C-SRV-2 | MUST | Provide init(project_key, options), track(distinct_id, event, props, options), set_user_properties, set_once and increment (each taking distinct_id first), capture_error(error, options with optional distinct_id and context), flush, shutdown and from contract 1.3 time (C-SRV-11) and group (C-GRP-4). Use idiomatic names. Do not provide identify, reset, register, opt_out or opt_in. | contract 1.1, contract 1.3 |
 | C-SRV-3 | MUST | Require distinct_id on every call. Warn and drop a call whose distinct_id is missing, empty or not a string. Never throw. Never generate, store or reuse an ID between calls. | contract 1.1 |
 | C-SRV-4 | MUST | Keep all state in memory. Never write events, IDs or settings to disk, except the per-request spool in C-SRV-8. At max_queued_events evict the oldest work and count it as C-BATCH-3 and C-BATCH-4 describe. | contract 1.1 |
 | C-SRV-5 | MUST | Set $platform to `server`, $runtime to the lower-case runtime name and $runtime_version where available. Never send $session_id, $session_start, $screen_name, $os, $locale, $screen or device metadata. Merge init `default_props`, then automatic properties, then context properties, then caller properties. Later values win. | contract 1.1 |
@@ -257,6 +266,7 @@ Declare a 1.3 capability, or send a frame kind, only once the SDK's own tests sh
 | `exit_reasons` | The system's record of the previous exit is read (C-HANG-2). |
 | `session_start` | The first event queued in each session is marked (C-ID-5), and C-WIRE-4's reserved properties are dropped. |
 | `release_on_events` | `$release`, `$update_id` and a non-production `$environment` go on every event (C-AUTO-4). Server clients too. |
+| `groups` | `group()` and `$groups` (C-GRP). Device clients remember accounts; server clients take them per call. |
 | `screen_on_events` | Ordinary events carry the current screen (C-PERF-7). |
 | `previous_run` | Reports about an earlier run carry that run's values and `time` (C-ERR-6). Declared once every next-launch path the SDK has does so. |
 | `screenshot` | Screenshots can be attached (C-ATT-2, -3, -5, -6). |
