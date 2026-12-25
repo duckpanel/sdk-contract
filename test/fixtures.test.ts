@@ -173,3 +173,12 @@ test('a session mark must be true and accompany a session id', () => {
   props.$session_start = false
   expect(validateBatch(body, url).join()).toContain('$session_start')
 })
+
+test('ordinary events limit screen names to 200 Unicode characters', () => {
+  const { body, url } = request()
+  const props = body.events[0].props
+  props.$screen_name = '🚀'.repeat(200)
+  expect(validateBatch(body, url)).toEqual([])
+  props.$screen_name += 'x'
+  expect(validateBatch(body, url).join()).toContain('$screen_name')
+})

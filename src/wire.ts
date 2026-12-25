@@ -17,6 +17,8 @@ function natural(value: unknown): value is number {
 }
 
 function property(name: string, value: unknown, report: Fields | undefined): string | undefined {
+  if (name === '$screen_name')
+    return typeof value === 'string' && [...value].length <= 200 ? undefined : 'invalid screen name'
   if (report) {
     switch (name) {
       case '$context':
@@ -51,8 +53,6 @@ function property(name: string, value: unknown, report: Fields | undefined): str
         return
       case '$probable':
         return typeof value === 'boolean' ? undefined : 'expected boolean'
-      case '$screen_name':
-        return typeof value === 'string' && [...value].length <= 200 ? undefined : 'invalid screen name'
       case '$trail':
         if (!Array.isArray(value) || value.length > 100) return 'expected up to 100 crumbs'
         if (value.some(crumb => !object(crumb) || bytes(crumb) > 2048 ||

@@ -180,6 +180,10 @@ function finishWindow() {
   clearWindow()
 }
 
+function ordinary(event, props) {
+  record(event, { ...registered, $screen_name: screen }, props)
+}
+
 function record(event, props, caller) {
   const summary = event === '$frame_stats' || event === '$network_stats'
   const fields = { ...props, $platform: 'web', ...releaseFields(options) }
@@ -366,10 +370,22 @@ function command(call) {
     case 'register':
       Object.assign(registered, props)
       return
+    case 'identify': {
+      if (!call.user_id) return warn('empty user id')
+      if (call.user_id === distinct_id) return
+      const $anon_distinct_id = distinct_id
+      distinct_id = call.user_id
+      writeFileSync(idFile, distinct_id)
+      return ordinary('$identify', { $anon_distinct_id })
+    }
+    case 'set':
+    case 'set_once':
+    case 'add':
+      return ordinary('$' + cmd, { ['$' + cmd]: props })
     case 'track':
       if (!call.event) return warn('empty event name')
       if (refused.has(call.event)) return warn('reserved event')
-      record(call.event, registered, props)
+      ordinary(call.event, props)
       trail.push({ time: Date.now(), kind: 'event', message: call.event, data: {} })
       return
     case 'last_exit':
@@ -491,7 +507,7 @@ function command(call) {
 
 reply({ hello: {
   sdk: sdk.name, version: sdk.version, contract: '1.3', skips: {},
-  capabilities: ['session_start', 'release_on_events', 'lifecycle', 'app_start', 'screen_load', 'web_vitals', 'hangs', ...(hangErrors ? ['hang_errors'] : []),
+  capabilities: ['session_start', 'release_on_events', 'screen_on_events', 'lifecycle', 'app_start', 'screen_load', 'web_vitals', 'hangs', ...(hangErrors ? ['hang_errors'] : []),
     'frames', 'network', 'native_frames', 'exit_reasons', 'screenshot', 'masking', ...(logs ? ['logs'] : []),
     ...(previousRun ? ['previous_run'] : [])],
 } })

@@ -176,6 +176,19 @@ export const performance: Scenario[] = [
     const stats = (await flush(2)).filter(e => e.event === '$network_stats')
     assert.deepEqual(stats.map(e => e.props.$endpoint).sort(), ['api.example.com/keep/*', 'renamed'])
   }, 'network'),
+  check('C-PERF-7', 'screen on events', async ({ init, track, screen, send, flush }) => {
+    await init()
+    await track('a')
+    await screen('Shop')
+    await track('b')
+    await screen('Cart')
+    await track('c')
+    await send('identify', { user_id: 'user' })
+    const events = await flush(4)
+    assert.deepEqual(events.map(e => e.event), ['a', 'b', 'c', '$identify'])
+    assert.ok(!('$screen_name' in events[0].props))
+    assert.deepEqual(events.slice(1).map(e => e.props.$screen_name), ['Shop', 'Cart', 'Cart'])
+  }, 'screen_on_events'),
   check('C-PERF-6', 'switches', async ({ init, screen, send, track, flush }) => {
     await init({ performance: { screen_load: false } })
     await screen('A')
