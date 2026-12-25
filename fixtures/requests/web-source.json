@@ -1,0 +1,24 @@
+{
+  "_url": "/v1/batch?key=test",
+  "batch_id": "4969cc03-dd10-4648-a99c-99e326f28d33",
+  "sdk": {
+    "name": "web",
+    "version": "1.0.0"
+  },
+  "events": [
+    {
+      "event": "open",
+      "time": 1773100800000,
+      "distinct_id": "user-1",
+      "props": {
+        "$platform": "web",
+        "$os": "linux",
+        "$session_id": "session-1",
+        "$session_start": true,
+        "$referrer_host": "www.search.example",
+        "$utm_source": "news",
+        "$utm_campaign": "spring"
+      }
+    }
+  ]
+}

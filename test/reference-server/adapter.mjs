@@ -237,6 +237,7 @@ function record(call) {
 }
 
 function command(call) {
+  if (call.cmd === 'page') throw Error('unsupported')
   if (call.cmd === 'close') return shutdown()
   if (closing) return warn('client shut down')
   if (call.cmd === 'endpoint') {

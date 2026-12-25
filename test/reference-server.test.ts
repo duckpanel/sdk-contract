@@ -1,4 +1,4 @@
-import { execFile } from 'node:child_process'
+import { execFile, execFileSync } from 'node:child_process'
 import { promisify } from 'node:util'
 import { expect, test } from 'vitest'
 
@@ -23,3 +23,11 @@ test.concurrent.each(['signals', 'per_request'])('reference server with %s', asy
     expect(stdout).toContain(`PASS C-SRV-${i}\n`)
   }
 }, 160_000)
+
+test('the server rejects page before init', () => {
+  const output = execFileSync(process.execPath, ['test/reference-server/adapter.mjs'], {
+    input: JSON.stringify({ id: 1, cmd: 'page', url: 'https://shop.example/' }) + '\n',
+    encoding: 'utf8',
+  })
+  expect(JSON.parse(output.trim().split('\n').at(-1)!)).toEqual({ id: 1, ok: false, error: 'unsupported' })
+})

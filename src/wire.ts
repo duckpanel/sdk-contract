@@ -22,6 +22,7 @@ function natural(value: unknown): value is number {
 }
 
 function property(name: string, value: unknown, report: Fields | undefined): string | undefined {
+  if (webSource.includes(name) && typeof value !== 'string') return 'expected text'
   if (name === '$screen_name')
     return typeof value === 'string' && [...value].length <= 200 ? undefined : 'invalid screen name'
   if (report) {
@@ -79,6 +80,7 @@ const performanceFields: Record<string, string[]> = {
   $frame_stats: ['$scene', '$buckets'],
   $network_stats: ['$endpoint', '$method', '$buckets', '$failed'],
 }
+const webSource = ['$referrer_host', '$utm_source', '$utm_medium', '$utm_campaign', '$utm_term', '$utm_content']
 const releaseFields = ['$release', '$update_id', '$environment']
 const automatic = [...releaseFields, '$platform', '$os', '$os_version', '$app_version', '$device_model']
 const count = (v: unknown) => typeof v === 'number' && Number.isInteger(v) && v >= 0
@@ -103,6 +105,7 @@ function performance(event: string, props: Fields, fail: (why: string) => void) 
     ? [...releaseFields, '$platform', '$runtime', '$runtime_version']
     : event.endsWith('_stats') ? automatic : [...automatic, '$session_id', '$session_start']
   for (const key of Object.keys(props)) {
+    if (props.$session_start === true && webSource.includes(key)) continue
     if (fields.includes(key) || allowed.includes(key)) continue
     if (event !== '$timing' || key.startsWith('$')) fail(key + ': unexpected performance property')
   }

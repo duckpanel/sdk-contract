@@ -194,3 +194,10 @@ test.each([
   Object.assign(body.events[0], { event, props })
   expect(validateBatch(body, url)).not.toEqual([])
 })
+
+test.each(['$referrer_host', '$utm_source', '$utm_medium', '$utm_campaign', '$utm_term', '$utm_content'])(
+  '%s requires text', key => {
+    const { body, url } = request()
+    body.events[0].props[key] = 1
+    expect(validateBatch(body, url).join()).toContain(key + ': expected text')
+  })

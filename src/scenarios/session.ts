@@ -4,6 +4,11 @@ import { check, shared } from './helpers.js'
 
 const staging = { release: 'r1', environment: 'staging' }
 
+function source(props: Record<string, unknown>) {
+  return Object.fromEntries(Object.entries(props).filter(([key]) =>
+    key.startsWith('$referrer') || key.startsWith('$utm_')))
+}
+
 export const session: Scenario[] = [
   check('C-ID-5', 'session mark', async ({ init, track, send, flush, adapter }) => {
     await init()
@@ -50,6 +55,32 @@ export const session: Scenario[] = [
     assert.ok(!('$session_start' in b.props))
     assert.ok(warnings.length >= before + 3)
   }, 'session_start'),
+  check('C-PLAT-15', 'web source', async ({ send, init, track, flush, warnings }) => {
+    await send('page', {
+      url: 'https://shop.example/landing?utm_source=news&utm_campaign=spring&x=1',
+      referrer: 'https://www.search.example/q?words=secret',
+    })
+    await init()
+    await track('first')
+    await track('second')
+    const before = warnings.length
+    await track('a', { $utm_source: 'own' })
+    assert.ok(warnings.length > before)
+    const events = await flush(3)
+    assert.equal(events[0].props.$session_start, true)
+    assert.deepEqual(source(events[0].props), {
+      $referrer_host: 'www.search.example', $utm_source: 'news', $utm_campaign: 'spring',
+    })
+    for (const event of events.slice(1)) assert.deepEqual(source(event.props), {})
+    assert.doesNotMatch(JSON.stringify(events), /secret|landing|shop\.example|\/q\?|x=1|"\$?x"/)
+  }, 'web_source', 'session_start'),
+  check('C-PLAT-15', 'same-host referrer', async ({ send, init, track, flush }) => {
+    await send('page', { url: 'https://shop.example/', referrer: 'https://SHOP.example:8080/from' })
+    await init()
+    await track('a')
+    const [a] = await flush()
+    assert.ok(!('$referrer_host' in a.props))
+  }, 'web_source', 'session_start'),
   shared('C-AUTO-4', 'release on events', async ({ init, track, capture, flush, adapter }) => {
     await init(staging)
     await track('a')

@@ -45,6 +45,19 @@ function groupProps() {
 }
 
 let lastEvent
+let pageSource = {}
+
+function webSource({ url, referrer }) {
+  const page = new URL(url)
+  const host = referrer && new URL(referrer).hostname
+  const fields = {}
+  if (host && host !== page.hostname) fields.$referrer_host = host
+  for (const key of ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content']) {
+    const value = page.searchParams.get(key)
+    if (value) fields['$' + key] = [...value].slice(0, 100).join('')
+  }
+  return fields
+}
 let session = crypto.randomUUID()
 let options, url, distinct_id, optedOut, screen
 
@@ -205,7 +218,8 @@ function record(event, props, caller) {
       lastEvent = undefined
     }
     fields.$session_id = session
-    if (lastEvent === undefined || process.argv.includes('--mark-every-event')) fields.$session_start = true
+    if (lastEvent === undefined || process.argv.includes('--mark-every-event'))
+      Object.assign(fields, pageSource, { $session_start: true })
     lastEvent = clock
   }
   queue.push({ event, distinct_id, time: Date.now(), props: { ...fields, ...caller } })
@@ -280,6 +294,7 @@ function report(type, mechanism, fatal, frames = []) {
 function saveReport(file) {
   const event = queue.pop()
   delete event.props.$session_start
+  for (const key of Object.keys(pageSource)) delete event.props[key]
   writeFileSync(file, JSON.stringify(event))
 }
 
@@ -287,6 +302,7 @@ function saveReport(file) {
 function recovered(event) {
   const { props } = event
   delete props.$session_start
+  for (const key of Object.keys(pageSource)) delete props[key]
   if (recoverNow) event.time = Date.now()
   if (recoverNewRun) Object.assign(props, { $release: options.release, $app_version: options.app_version })
   if (recoverNewEnvironment) props.$environment = options.environment ?? 'production'
@@ -324,6 +340,9 @@ function readExit(run) {
 function command(call) {
   const { cmd, name, props } = call
   switch (cmd) {
+    case 'page':
+      pageSource = webSource(call)
+      return
     case 'init':
       options = call.options
       configurePerformance()
@@ -535,7 +554,7 @@ function command(call) {
 
 reply({ hello: {
   sdk: sdk.name, version: sdk.version, contract: '1.3', skips: {},
-  capabilities: ['groups', 'session_start', 'release_on_events', 'screen_on_events', 'lifecycle', 'app_start', 'screen_load', 'web_vitals', 'hangs', ...(hangErrors ? ['hang_errors'] : []),
+  capabilities: ['web_source', 'groups', 'session_start', 'release_on_events', 'screen_on_events', 'lifecycle', 'app_start', 'screen_load', 'web_vitals', 'hangs', ...(hangErrors ? ['hang_errors'] : []),
     'frames', 'network', 'native_frames', 'exit_reasons', 'screenshot', 'masking', ...(logs ? ['logs'] : []),
     ...(previousRun ? ['previous_run'] : [])],
 } })
