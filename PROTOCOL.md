@@ -55,7 +55,7 @@ For `capture_error`, an object in `context` is error data and a string is a hand
 `options` keys are snake_case in the protocol. The adapter maps them to the SDK's own spelling.
 
 - The hello contract may be `1.3`. **1.3 only**: the suite sends the commands, arguments and init options below only to an adapter that declares 1.3.
-- New `init` options: `performance`, `performance_sample_rate`, `hang_threshold_ms`, `hang_error_ms`, `network_name` (`"test"` only), `attach_screenshot`, `attach_logs`, `attach_on`, `no_screenshot_on`, `mask`, `before_attachment` (`"test"` only).
+- New `init` options: `frustration`, `performance`, `performance_sample_rate`, `hang_threshold_ms`, `hang_error_ms`, `network_name` (`"test"` only), `attach_screenshot`, `attach_logs`, `attach_on`, `no_screenshot_on`, `mask`, `before_attachment` (`"test"` only).
   - **`network_name: "test"` installs this callback:**
     - a URL containing `/drop/` → null;
     - a URL containing `/rename/` → `"renamed"`;
@@ -74,6 +74,7 @@ For `capture_error`, an object in `context` is error data and a string is a hand
 | `group` | `type`, `group_id` (the account id, text or null), `props?`; server clients also take `distinct_id`. The command id stays in `id`. |
 | `track` (server) | `options.groups` maps account types to ids (C-GRP-4). |
 | `page` | `url`, `referrer?` — sent before `init`; the page's address and `document.referrer` (browser adapters only; others answer `unsupported`). |
+| `click` | `x`, `y` (pixels in a simulated 2000 × 1000 viewport), `target` (`{kind, id?, test_id?, text?, label?, value?}`, `kind` one of `button`, `link`, `text_field`, `canvas`; `text`, `label` and `value` are content the SDK must never send), `no_frustration?`, `then?` (`nothing` (default) or `change`: the page changes right after the click). The click happens at the current SDK clock; the runner moves time with `clock`. |
 | `screen` | `name` (the public screen call) |
 | `route` | `path` (feed the SDK's automatic screen source, as a route change would; an SDK with no navigation to hook calls screen with its public route-naming function's result, the function `route_name` uses) |
 | `route_name` | `route` (value: the normalised name; pure) |
