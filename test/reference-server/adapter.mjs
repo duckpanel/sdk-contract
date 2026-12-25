@@ -1,4 +1,4 @@
-import { dropReserved, releaseFields } from '../event-properties.mjs'
+import { dropReserved, releaseFields, validDepth, validGroups, validGroup, groupFields } from '../event-properties.mjs'
 import { createInterface } from 'node:readline'
 import { gzipSync } from 'node:zlib'
 
@@ -191,11 +191,6 @@ function report(message, context, props) {
   return minimal
 }
 
-function validDepth(value, remaining = 3) {
-  return !value || typeof value !== 'object' ||
-    (remaining > 0 && Object.values(value).every(v => validDepth(v, remaining - 1)))
-}
-
 function record(call) {
   const scope = contexts.get(call.context)
   const distinct_id = 'distinct_id' in call ? call.distinct_id : scope?.distinct_id
@@ -212,10 +207,20 @@ function record(call) {
     event = '$error'
     props = report(call.message, call.context, props)
     if (!props) return
+  } else if (call.cmd === 'group') {
+    if (!validGroup(call)) return warn('invalid group')
+    if (!call.props || call.group_id === null) return
+    event = '$group_set'
+    Object.assign(props, groupFields(call))
   } else if (call.cmd === 'track') {
     event = call.event
     props = { ...props, ...call.props }
     dropReserved(props, warn)
+    const groups = call.options?.groups
+    if (groups !== undefined) {
+      if (validGroups(groups)) props.$groups = groups
+      else warn('invalid groups')
+    }
     if (typeof event !== 'string' || !event || [...event].length > 255 || refused.has(event) ||
         Object.keys(props).length > 255 || Object.values(props).some(v => bytes(v) > 8192 || !validDepth(v)))
       return warn('invalid event')
@@ -272,6 +277,7 @@ function command(call) {
       clearTimeout(retry)
       contexts.clear()
       return
+    case 'group':
     case 'track':
     case 'capture_error':
     case 'set':
@@ -291,7 +297,7 @@ if (!perRequest) {
 }
 reply({ hello: {
   sdk: sdk.name, version: sdk.version, contract: '1.3', skips: {},
-  capabilities: ['release_on_events', 'server', 'context', 'gzip', 'exceptions', perRequest ? 'per_request' : 'signals'],
+  capabilities: ['groups', 'release_on_events', 'server', 'context', 'gzip', 'exceptions', perRequest ? 'per_request' : 'signals'],
 } })
 const lines = createInterface({ input: process.stdin })
 for await (const line of lines) {

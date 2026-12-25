@@ -1,4 +1,4 @@
-import { dropReserved, releaseFields } from '../event-properties.mjs'
+import { dropReserved, releaseFields, validGroup, groupFields } from '../event-properties.mjs'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { gzipSync } from 'node:zlib'
 import { existsSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs'
@@ -32,6 +32,18 @@ const loads = []
 let vitals
 let clock = 0
 let registered = {}
+let groups = {}
+
+function saveGroups(next) {
+  groups = next
+  const run = JSON.parse(readFileSync(runFile, 'utf8'))
+  writeFileSync(runFile, JSON.stringify({ ...run, groups }))
+}
+
+function groupProps() {
+  return Object.keys(groups).length ? { $groups: groups } : {}
+}
+
 let lastEvent
 let session = crypto.randomUUID()
 let options, url, distinct_id, optedOut, screen
@@ -181,7 +193,7 @@ function finishWindow() {
 }
 
 function ordinary(event, props) {
-  record(event, { ...registered, $screen_name: screen }, props)
+  record(event, { ...registered, ...groupProps(), $screen_name: screen }, props)
 }
 
 function record(event, props, caller) {
@@ -259,7 +271,7 @@ function finishPage() {
 
 function report(type, mechanism, fatal, frames = []) {
   record('$error', {
-    ...registered, $error_type: type, $error_message: type, $mechanism: mechanism,
+    ...registered, ...groupProps(), $error_type: type, $error_message: type, $mechanism: mechanism,
     $handled: false, $fatal: fatal, $frames: frames, $trail: trail.slice(), $screen_name: screen,
     $environment: options.environment ?? 'production', $release: options.release, $app_version: options.app_version,
   })
@@ -279,7 +291,7 @@ function recovered(event) {
   if (recoverNewRun) Object.assign(props, { $release: options.release, $app_version: options.app_version })
   if (recoverNewEnvironment) props.$environment = options.environment ?? 'production'
   if (recoverUnsaved) {
-    for (const key of ['$release', '$app_version', '$environment', '$session_id', '$screen_name']) delete props[key]
+    for (const key of ['$release', '$app_version', '$environment', '$session_id', '$screen_name', '$groups']) delete props[key]
     props.$trail = []
   }
   queue.push(event)
@@ -323,10 +335,13 @@ function command(call) {
       if (existsSync(idFile)) distinct_id = readFileSync(idFile, 'utf8')
       else newIdentity()
       if (existsSync(crashFile) && existsSync(exitFile)) unlinkSync(exitFile)
-      readExit(existsSync(runFile) ? JSON.parse(readFileSync(runFile, 'utf8')) : {})
+      const run = existsSync(runFile) ? JSON.parse(readFileSync(runFile, 'utf8')) : {}
+      groups = run.groups ?? {}
+      readExit(run)
+      if (process.argv.includes('--groups-forget-on-restart')) groups = {}
       lastEvent = undefined
       writeFileSync(runFile, JSON.stringify({ update_id: options.update_id, release: options.release, app_version: options.app_version,
-        environment: options.environment ?? 'production', session }))
+        environment: options.environment ?? 'production', session, groups }))
       if (existsSync(crashFile)) {
         recovered(JSON.parse(readFileSync(crashFile, 'utf8')))
         unlinkSync(crashFile)
@@ -340,10 +355,14 @@ function command(call) {
     case 'route_name': return routeName(call.route)
     case 'endpoint_name': return endpointName(new URL(call.url))
     case 'has_opted_out': return optedOut
+    case 'opt_in':
+      optedOut = false
+      return
     case 'opt_out':
     case 'reset':
       if (cmd === 'opt_out') optedOut = true
       else {
+        saveGroups({})
         newIdentity()
         session = crypto.randomUUID()
         lastEvent = undefined
@@ -367,6 +386,15 @@ function command(call) {
   if (optedOut) return
   if (props) dropReserved(props, warn)
   switch (cmd) {
+    case 'group': {
+      if (!validGroup(call)) return warn('invalid group')
+      const next = { ...groups, [call.type]: call.group_id }
+      if (call.group_id === null) delete next[call.type]
+      if (Object.keys(next).length > 5) return warn('too many groups')
+      saveGroups(next)
+      if (props && call.group_id !== null) ordinary('$group_set', groupFields(call))
+      return
+    }
     case 'register':
       Object.assign(registered, props)
       return
@@ -480,7 +508,7 @@ function command(call) {
     case 'capture_error': {
       if (optedOut || options.capture_errors === false) return
       const props = {
-        ...registered, $error_type: 'Error', $error_message: call.message, $handled: !call.unhandled,
+        ...registered, ...groupProps(), $error_type: 'Error', $error_message: call.message, $handled: !call.unhandled,
         $fatal: fatalUnhandled && !!call.unhandled, $mechanism: 'exception', $context: call.context, $screen_name: screen,
         $trail: trail.slice(), $frames: [], $environment: options.environment ?? 'production', $release: options.release,
         $app_version: options.app_version,
@@ -507,7 +535,7 @@ function command(call) {
 
 reply({ hello: {
   sdk: sdk.name, version: sdk.version, contract: '1.3', skips: {},
-  capabilities: ['session_start', 'release_on_events', 'screen_on_events', 'lifecycle', 'app_start', 'screen_load', 'web_vitals', 'hangs', ...(hangErrors ? ['hang_errors'] : []),
+  capabilities: ['groups', 'session_start', 'release_on_events', 'screen_on_events', 'lifecycle', 'app_start', 'screen_load', 'web_vitals', 'hangs', ...(hangErrors ? ['hang_errors'] : []),
     'frames', 'network', 'native_frames', 'exit_reasons', 'screenshot', 'masking', ...(logs ? ['logs'] : []),
     ...(previousRun ? ['previous_run'] : [])],
 } })

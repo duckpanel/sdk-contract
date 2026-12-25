@@ -1,0 +1,83 @@
+import assert from 'node:assert/strict'
+import type { Scenario } from '../runner.js'
+import { check } from './helpers.js'
+
+const company = { company: 'acme' }
+const account = { type: 'company', group_id: 'acme', props: { plan: 'pro' } }
+
+function checkSet(event: { event: string, props: Record<string, unknown> }) {
+  assert.equal(event.event, '$group_set')
+  assert.equal(event.props.$group_type, account.type)
+  assert.equal(event.props.$group_id, account.group_id)
+  assert.deepEqual(event.props.$set, account.props)
+}
+
+const remembered = check('C-GRP-1', 'groups', async ({ init, track, send, flush, adapter, capture }) => {
+  await init()
+  await track('before')
+  await send('group', account)
+  await send('group', { type: 'team', group_id: 't1' })
+  await track('both')
+  const [before, set, both] = await flush(3)
+  assert.ok(!('$groups' in before.props))
+  checkSet(set)
+  assert.deepEqual(set.props.$groups, company)
+  assert.equal(both.event, 'both')
+  assert.deepEqual(both.props.$groups, { ...company, team: 't1' })
+  await send('group', { type: 'team', group_id: null })
+  await adapter.restart()
+  await init()
+  await track('after')
+  await capture()
+  const events = await flush(5)
+  for (const name of ['after', '$error'])
+    assert.deepEqual(events.find(e => e.event === name)?.props.$groups, company)
+  await send('reset')
+  await track('reset')
+  const reset = await flush(6)
+  assert.equal(reset.length, 6)
+  assert.ok(!('$groups' in reset[5].props))
+}, 'groups')
+
+const limits = check('C-GRP-2', 'group limits', async ({ init, send, warnings, track, flush }) => {
+  await init()
+  async function reject(invalid: Record<string, unknown>) {
+    const before = warnings.length
+    await send('group', { ...account, type: 'a', ...invalid })
+    assert.ok(warnings.length > before)
+  }
+  await reject({ type: 'Company' })
+  const groups = { a: '1', b: '2', c: '3', d: '4', e: '5' }
+  for (const [type, group_id] of Object.entries(groups)) await send('group', { type, group_id })
+  await reject({ group_id: '' })
+  await reject({ group_id: 'x'.repeat(256) })
+  await reject({ type: 'sixth' })
+  await reject({ props: [] })
+  await track('unchanged')
+  const events = await flush()
+  assert.deepEqual(events.map(e => e.event), ['unchanged'])
+  assert.deepEqual(events[0].props.$groups, groups)
+}, 'groups')
+
+const perCall = check('C-GRP-4', 'per-call groups', async ({ init, track, send, flush, warnings }) => {
+  await init()
+  await track('with', {}, { groups: company })
+  await track('without')
+  await send('group', { ...account, distinct_id: 'user-2' })
+  const before = warnings.length
+  await track('invalid', {}, { groups: { Company: 'acme' } })
+  assert.ok(warnings.length > before)
+  const events = await flush(4)
+  assert.deepEqual(events.map(e => e.event), ['with', 'without', '$group_set', 'invalid'])
+  assert.deepEqual(events[0].props.$groups, company)
+  assert.ok(!('$groups' in events[1].props))
+  checkSet(events[2])
+  assert.equal(events[2].distinct_id, 'user-2')
+  assert.ok(!('$groups' in events[3].props))
+}, 'groups')
+
+export const groups: Scenario[] = [
+  { ...remembered, rules: [...remembered.rules, 'C-GRP-3'], minContract: '1.3' },
+  { ...limits, minContract: '1.3' },
+  { ...perCall, rules: [...perCall.rules, 'C-GRP-2'], profiles: ['server'], minContract: '1.3' },
+]

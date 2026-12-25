@@ -182,3 +182,15 @@ test('ordinary events limit screen names to 200 Unicode characters', () => {
   props.$screen_name += 'x'
   expect(validateBatch(body, url).join()).toContain('$screen_name')
 })
+
+test.each([
+  ['open', { $groups: { Company: 'a' } }],
+  ['open', { $groups: { team: '' } }],
+  ['open', { $groups: [] }],
+  ['$group_set', { $group_type: 'company', $group_id: 'a', $set: [] }],
+  ['$group_set', { $group_type: 'company', $set: {} }],
+])('rejects malformed group fields on %s', (event, props) => {
+  const { body, url } = request()
+  Object.assign(body.events[0], { event, props })
+  expect(validateBatch(body, url)).not.toEqual([])
+})

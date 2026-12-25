@@ -7,7 +7,7 @@ test('scenarios cite existing rules and cover every non-native MUST', () => {
   const spec = readFileSync('SPEC.md', 'utf8')
   const rules = new Map([...spec.matchAll(/^\| (C-[A-Z]+-\d+) \| (MUST|SHOULD|MAY) \|/gm)]
     .map(([, id, level]) => [id, level] as const))
-  expect(rules.size).toBe(95)
+  expect(rules.size).toBe(99)
   const cited = new Set<string>()
   for (const scenario of scenarios) {
     expect(scenario.rules.length).toBeGreaterThan(0)
@@ -18,7 +18,7 @@ test('scenarios cite existing rules and cover every non-native MUST', () => {
   }
   const native = spec.match(/^Native-only tests cover ([^.]+)\./m)?.[1].split(', ') ?? []
   expect([...rules].filter(([id, level]) =>
-    level === 'MUST' && !id.startsWith('C-SRV-') && !cited.has(id) && !native.includes(id))).toEqual([])
+    level === 'MUST' && !id.startsWith('C-SRV-') && id !== 'C-GRP-4' && !cited.has(id) && !native.includes(id))).toEqual([])
 })
 
 test('built CLI runs scenarios and returns failures', () => {
@@ -47,7 +47,7 @@ test('server scenarios cover server and shared rules only', () => {
   const expected = new Set<string>()
   for (const [family, ids] of Object.entries({
     NAT: [1, 2, 3], TIME: [3], END: [1, 2, 3], API: [2, 3, 4, 5], WIRE: [1, 2, 3, 4], BATCH: [1, 2, 3, 4], RETRY: [1, 2, 3],
-    AUTO: [4], ID: [2], TTL: [1, 2, 3, 4, 5, 6], ERR: [1, 2, 3, 4], PLAT: [2, 3, 4, 10, 14],
+    GRP: [2, 4], AUTO: [4], ID: [2], TTL: [1, 2, 3, 4, 5, 6], ERR: [1, 2, 3, 4], PLAT: [2, 3, 4, 10, 14],
   })) for (const id of ids) expected.add(`C-${family}-${id}`)
   const cited = new Set(scenarios.filter(s => s.profiles?.includes('server')).flatMap(s => s.rules))
   const rules = readFileSync('SPEC.md', 'utf8').matchAll(/^\| (C-[A-Z]+-\d+) \| (MUST|SHOULD|MAY) /gm)

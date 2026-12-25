@@ -84,6 +84,7 @@ test('previous-run scenarios fail the new run\'s values or time and skip without
 }, 150_000)
 
 test.each([
+  ['groups', 'groups', '--groups-forget-on-restart', 'C-GRP-1'],
   ['session mark', 'session_start', '--mark-every-event', 'C-ID-5'],
   ['release on events', 'release_on_events', '--production-environment', 'C-AUTO-4'],
 ])('%s detects a broken adapter', async (id, capability, flag, rule) => {

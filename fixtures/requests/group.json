@@ -1,0 +1,41 @@
+{
+  "_url": "/v1/batch?key=test",
+  "batch_id": "31d91eb1-0ab4-4069-ba8f-45b7dc173116",
+  "sdk": {
+    "name": "web",
+    "version": "1.0.0"
+  },
+  "events": [
+    {
+      "event": "open",
+      "time": 1773100800000,
+      "distinct_id": "user-1",
+      "props": {
+        "$platform": "web",
+        "$os": "linux",
+        "$session_id": "session-1",
+        "$groups": {
+          "company": "acme"
+        }
+      }
+    },
+    {
+      "event": "$group_set",
+      "time": 1773100800000,
+      "distinct_id": "user-1",
+      "props": {
+        "$platform": "web",
+        "$os": "linux",
+        "$session_id": "session-1",
+        "$groups": {
+          "company": "acme"
+        },
+        "$group_type": "company",
+        "$group_id": "acme",
+        "$set": {
+          "plan": "pro"
+        }
+      }
+    }
+  ]
+}

@@ -18,3 +18,32 @@ export function releaseFields(options) {
   if (options.update_id != null) fields.$update_id = options.update_id
   return fields
 }
+
+export function validDepth(value, remaining = 3) {
+  return !value || typeof value !== 'object' ||
+    (remaining > 0 && Object.values(value).every(v => validDepth(v, remaining - 1)))
+}
+
+function validType(type) {
+  return typeof type === 'string' && /^[a-z0-9_]{1,40}$/.test(type)
+}
+
+function validId(id) {
+  return typeof id === 'string' && id.length > 0 && [...id].length <= 255
+}
+
+export function validGroups(groups) {
+  return groups && typeof groups === 'object' && !Array.isArray(groups) &&
+    Object.keys(groups).length <= 5 && Object.entries(groups).every(([type, id]) =>
+      validType(type) && validId(id))
+}
+
+export function validGroup({ type, group_id, props }) {
+  return validType(type) && (group_id === null || validId(group_id)) &&
+    (props === undefined || (props && typeof props === 'object' && !Array.isArray(props) &&
+      Object.keys(props).length <= 255 && Buffer.byteLength(JSON.stringify(props)) <= 8192 && validDepth(props)))
+}
+
+export function groupFields(call) {
+  return { $group_type: call.type, $group_id: call.group_id, $set: call.props }
+}

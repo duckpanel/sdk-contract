@@ -12,6 +12,11 @@ function tooDeep(value: unknown, remaining = 3): boolean {
     (!remaining || Object.values(value).some(child => tooDeep(child, remaining - 1)))
 }
 
+function account(type: unknown, id: unknown) {
+  return typeof type === 'string' && /^[a-z0-9_]{1,40}$/.test(type) &&
+    typeof id === 'string' && id.length > 0 && [...id].length <= 255
+}
+
 function natural(value: unknown): value is number {
   return typeof value === 'number' && Number.isInteger(value) && value >= 0
 }
@@ -141,6 +146,12 @@ export function validateBatch(body: unknown, url: string): string[] {
     if ('ttl_days' in item && (typeof ttl_days !== 'number' || !Number.isInteger(ttl_days) ||
         ttl_days < 1 || ttl_days > 3650)) fail('ttl_days range is 1–3650 whole days')
     if (!object(props)) return fail('expected props object')
+    const groups = props.$groups
+    if ('$groups' in props && (!object(groups) || Object.keys(groups).length > 5 ||
+        !Object.entries(groups).every(([type, id]) => account(type, id)) || event === '$frustration'))
+      fail('invalid $groups')
+    if (event === '$group_set' && (!account(props.$group_type, props.$group_id) ||
+        !object(props.$set) || Object.keys(props.$set).length > 255)) fail('invalid $group_set')
     if ('$session_start' in props && (props.$session_start !== true || !props.$session_id || props.$platform === 'server'))
       fail('$session_start requires true and a device session')
     if ('ttl_days' in props) fail('ttl_days inside props')

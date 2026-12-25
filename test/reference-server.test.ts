@@ -13,6 +13,7 @@ test.concurrent.each(['signals', 'per_request'])('reference server with %s', asy
   expect(stdout).not.toMatch(/^FAIL /m)
   expect(stdout).not.toMatch(deviceOnly)
   expect(stdout).toContain('PASS C-AUTO-4\n')
+  for (const id of [2, 4]) expect(stdout).toContain(`PASS C-GRP-${id}\n`)
   expect(stdout).toContain('PASS C-TIME-3\n')
   for (const id of [1, 2, 3]) expect(stdout).toContain(`PASS C-END-${id}\n`)
   expect(stdout.match(/^SKIP .+$/gm) ?? []).toEqual(
