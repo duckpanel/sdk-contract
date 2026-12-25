@@ -77,4 +77,13 @@ export const frustration: Scenario[] = [
     assert.deepEqual(events.map(e => e.props.$kind), ['dead_click', 'rage_click'])
     assert.deepEqual(c.requests().flatMap(r => r.problems), [])
   }, 'dead_click'),
+  ...['rage_click', 'dead_click'].map(capability =>
+    check('C-WIRE-4', 'frustration refused with ' + capability, async ({ init, track, warnings, flush }) => {
+      await init()
+      const before = warnings.length
+      await track('$frustration', { $kind: 'rage_click' })
+      assert.ok(warnings.length > before)
+      await track('valid')
+      assert.deepEqual((await flush()).map(e => e.event), ['valid'])
+    }, capability)),
 ].map(s => ({ ...s, minContract: '1.3' }))

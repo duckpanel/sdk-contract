@@ -77,9 +77,9 @@ export const timing: Scenario[] = [
   shared('C-WIRE-4', 'performance names refused', async ({ init, track, warnings, flush }) => {
     await init()
     const before = warnings.length
-    for (const name of ['$error', '$timing', '$app_start', '$screen_load', '$web_vitals', '$hang', '$frame_stats', '$network_stats', '$frustration', '$group_set'])
+    for (const name of ['$error', '$timing', '$app_start', '$screen_load', '$web_vitals', '$hang', '$frame_stats', '$network_stats'])
       await track(name)
-    assert.ok(warnings.length >= before + 10)
+    assert.ok(warnings.length >= before + 8)
     await track('valid')
     assert.deepEqual((await flush()).map(e => e.event), ['valid'])
   }),

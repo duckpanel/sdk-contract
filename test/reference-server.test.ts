@@ -31,3 +31,13 @@ test('the server rejects page before init', () => {
   })
   expect(JSON.parse(output.trim().split('\n').at(-1)!)).toEqual({ id: 1, ok: false, error: 'unsupported' })
 })
+
+test('a server SDK built before the 1.3 event additions sees only PASS and SKIP', async () => {
+  const { stdout } = await promisify(execFile)(process.execPath,
+    ['dist/cli.js', '--adapter', 'node test/reference-server/adapter.mjs --k11'],
+    { timeout: 150_000 }).catch(error => {
+      throw new Error(error.stdout || error.message, { cause: error })
+    })
+  expect(stdout).not.toMatch(/^FAIL /m)
+  expect(stdout).toContain('SKIP C-GRP-4 missing capability groups\n')
+}, 160_000)

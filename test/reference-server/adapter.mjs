@@ -1,4 +1,4 @@
-import { dropReserved, releaseFields, validDepth, validGroups, validGroup, groupFields } from '../event-properties.mjs'
+import { dropReserved, releaseFields, validDepth, validGroups, validGroup, groupFields, k11, refusedNames } from '../event-properties.mjs'
 import { createInterface } from 'node:readline'
 import { gzipSync } from 'node:zlib'
 
@@ -34,7 +34,7 @@ let betweenRequests = false
 let dropped = 0
 const queue = []
 const batches = []
-const refused = new Set(['$error', '$timing', '$app_start', '$screen_load', '$web_vitals', '$hang', '$frame_stats', '$network_stats', '$frustration', '$group_set'])
+const refused = new Set(refusedNames)
 let clock = 0
 const timers = new Map()
 const contexts = new Map()
@@ -208,6 +208,7 @@ function record(call) {
     props = report(call.message, call.context, props)
     if (!props) return
   } else if (call.cmd === 'group') {
+    if (k11) throw Error('unsupported')
     if (!validGroup(call)) return warn('invalid group')
     if (!call.props || call.group_id === null) return
     event = '$group_set'
@@ -216,7 +217,7 @@ function record(call) {
     event = call.event
     props = { ...props, ...call.props }
     dropReserved(props, warn)
-    const groups = call.options?.groups
+    const groups = k11 ? undefined : call.options?.groups
     if (groups !== undefined) {
       if (validGroups(groups)) props.$groups = groups
       else warn('invalid groups')

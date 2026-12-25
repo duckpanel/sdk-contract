@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import type { Scenario } from '../runner.js'
-import { check } from './helpers.js'
+import { check, shared } from './helpers.js'
 
 const company = { company: 'acme' }
 const account = { type: 'company', group_id: 'acme', props: { plan: 'pro' } }
@@ -80,4 +80,12 @@ export const groups: Scenario[] = [
   { ...remembered, rules: [...remembered.rules, 'C-GRP-3'], minContract: '1.3' },
   { ...limits, minContract: '1.3' },
   { ...perCall, rules: [...perCall.rules, 'C-GRP-2'], profiles: ['server'], minContract: '1.3' },
+  { ...shared('C-WIRE-4', 'group set refused', async ({ init, track, warnings, flush }) => {
+    await init()
+    const before = warnings.length
+    await track('$group_set', { $group_type: 'company', $group_id: 'acme', $set: {} })
+    assert.ok(warnings.length > before)
+    await track('valid')
+    assert.deepEqual((await flush()).map(e => e.event), ['valid'])
+  }, 'groups'), minContract: '1.3' },
 ]

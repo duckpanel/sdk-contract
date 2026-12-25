@@ -1,7 +1,13 @@
+// With --k11 the reference adapters behave like an SDK built before these 1.3 additions.
+export const k11 = process.argv.includes('--k11')
+export const refusedNames = ['$error', '$timing', '$app_start', '$screen_load', '$web_vitals', '$hang', '$frame_stats',
+  '$network_stats', ...(k11 ? [] : ['$frustration', '$group_set'])]
+
 const reserved = ['$session_start', '$groups', '$referrer_host', '$utm_source', '$utm_medium',
   '$utm_campaign', '$utm_term', '$utm_content']
 
 export function dropReserved(props, warn) {
+  if (k11) return
   for (const key of reserved) {
     if (!Object.hasOwn(props, key)) continue
     delete props[key]
@@ -11,6 +17,7 @@ export function dropReserved(props, warn) {
 
 export function releaseFields(options) {
   const fields = {}
+  if (k11) return fields
   const environment = options.environment ?? 'production'
   if (environment !== 'production' || process.argv.includes('--production-environment'))
     fields.$environment = environment

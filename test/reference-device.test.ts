@@ -125,6 +125,10 @@ test.each([
   ['frustration caps', 'device', 'rage_click', 'C-FRU-3'],
   ['frustration switches', 'device', 'rage_click', 'C-FRU-3'],
   ['dead click', 'device', 'dead_click', 'C-FRU-1'],
+  ['group set refused', 'device', 'groups', 'C-WIRE-4'],
+  ['group set refused', 'server', 'groups', 'C-WIRE-4'],
+  ['frustration refused with rage_click', 'device', 'rage_click', 'C-WIRE-4'],
+  ['frustration refused with dead_click', 'device', 'dead_click', 'C-WIRE-4'],
 ])('%s skips on the K11 %s adapter', async (id, profile, capability, ...rules) => {
   const selected = scenarios.filter(s => s.id === id)
   expect(selected).toHaveLength(1)
@@ -140,3 +144,11 @@ test('reference device ignores calls before init', async () => {
   expect(await run('node test/reference-device/adapter.mjs', early, line => lines.push(line))).toBe(0)
   expect(lines).toEqual(['PASS C-API-3'])
 }, 60_000)
+
+test('an SDK built before the 1.3 event additions sees only PASS and SKIP', async () => {
+  const device = scenarios.filter(s => s.minContract === '1.3' && (s.profiles ?? ['device']).includes('device'))
+  const lines: string[] = []
+  const result = await run('node test/reference-device/adapter.mjs --k11', device, line => lines.push(line))
+  expect(lines.filter(line => line.startsWith('FAIL '))).toEqual([])
+  expect(result).toBe(0)
+}, 150_000)

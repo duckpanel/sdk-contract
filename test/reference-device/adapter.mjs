@@ -1,4 +1,4 @@
-import { dropReserved, releaseFields, validGroup, groupFields } from '../event-properties.mjs'
+import { dropReserved, releaseFields, validGroup, groupFields, k11, refusedNames } from '../event-properties.mjs'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { gzipSync } from 'node:zlib'
 import { existsSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs'
@@ -8,7 +8,7 @@ import { createInterface } from 'node:readline'
 const sdk = { name: 'reference-device', version: '1.3.0' }
 const reply = value => console.log(JSON.stringify(value))
 const warn = warning => reply({ warning })
-const refused = new Set(['$error', '$timing', '$app_start', '$screen_load', '$web_vitals', '$hang', '$frame_stats', '$network_stats', '$frustration', '$group_set'])
+const refused = new Set(refusedNames)
 const idFile = join(process.env.DUCKPANEL_CONFORMANCE_STATE_DIR, 'anonymous')
 const crashFile = join(process.env.DUCKPANEL_CONFORMANCE_STATE_DIR, 'crash')
 const hangErrors = !process.argv.includes('--hang-number')
@@ -257,7 +257,7 @@ function signal({ x, y, target, count = 1 }) {
 }
 
 function ordinary(event, props) {
-  record(event, { ...registered, ...groupProps(), $screen_name: screen }, props)
+  record(event, k11 ? registered : { ...registered, ...groupProps(), $screen_name: screen }, props)
 }
 
 function record(event, props, caller) {
@@ -268,7 +268,7 @@ function record(event, props, caller) {
       newSession()
     }
     fields.$session_id = session
-    if (lastEvent === undefined || process.argv.includes('--mark-every-event'))
+    if (!k11 && (lastEvent === undefined || process.argv.includes('--mark-every-event')))
       Object.assign(fields, pageSource, { $session_start: true })
     lastEvent = clock
   }
@@ -389,6 +389,7 @@ function readExit(run) {
 
 function command(call) {
   const { cmd, name, props } = call
+  if (k11 && ['page', 'click', 'group'].includes(cmd)) throw Error('unsupported command')
   switch (cmd) {
     case 'page':
       pageSource = webSource(call)
