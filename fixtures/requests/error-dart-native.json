@@ -63,12 +63,12 @@
           {
             "name": "main.exe",
             "base": "0x100e34000",
-            "debug_id": "546f62c028b3f198c82b138d85693333",
+            "debug_id": "546f62c0-28b3-f198-c82b-138d85693333",
             "arch": "arm64"
           }
         ]
       }
     }
   ],
-  "_source": "captured: Dart 3.14.0, macOS/arm64, dart compile exe -S, isolate DSO base and snapshot build id"
+  "_source": "captured: Dart 3.14.0, macOS/arm64, dart compile exe -S, isolate DSO base and snapshot build id, written as the symbol file's UUID"
 }

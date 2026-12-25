@@ -149,3 +149,16 @@ test('device text fixtures carry no folder path', () => {
     }
   }
 })
+
+test('native module ids are UUID text on Apple platforms and ELF hex on Android', () => {
+  for (const file of readdirSync(dir).filter(name => name.endsWith('-native.json'))) {
+    const { props } = request(file).body.events[0]
+    const uuid = props.$platform === 'macos' || props.$platform === 'ios'
+    for (const { kind, module } of props.$frames) {
+      const id = kind === 'native' ? props.$modules[module].debug_id : undefined
+      if (id === undefined) continue
+      if (uuid) expect(id, file).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/)
+      else expect(id, file).toMatch(/^([0-9a-f]{2})+$/)
+    }
+  }
+})
