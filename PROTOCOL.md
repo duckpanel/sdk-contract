@@ -23,7 +23,7 @@ The suite always passes the fake server's URL to `init` through the environment 
 
 | cmd | args |
 |---|---|
-| `init` | `key`, `options` (`options.endpoint` may be absent) |
+| `init` | `key`, `options` (`options.endpoint` may be absent; from 1.3, pass through `release`, `environment` and, where supported, `update_id`) |
 | `endpoint` | `endpoint?` (1.2 and later, pure resolution without network access. Omission means not given. Pass JSON null and non-strings through unchanged. Return the resolved base URL or null on refusal.) |
 | `track` | `event`, `props?`, `options?` (e.g. `{"ttl":{…}}`) |
 | `identify` | `user_id` |
