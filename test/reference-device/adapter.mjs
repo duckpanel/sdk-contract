@@ -605,7 +605,9 @@ function command(call) {
 
 reply({ hello: {
   sdk: sdk.name, version: sdk.version, contract: '1.3', skips: {},
-  capabilities: ['rage_click', 'dead_click', 'web_source', 'groups', 'session_start', 'release_on_events', 'screen_on_events', 'lifecycle', 'app_start', 'screen_load', 'web_vitals', 'hangs', ...(hangErrors ? ['hang_errors'] : []),
+  capabilities: [
+    ...(process.argv.includes('--k11') ? [] : ['rage_click', 'dead_click', 'web_source', 'groups', 'session_start', 'release_on_events', 'screen_on_events']),
+    'lifecycle', 'app_start', 'screen_load', 'web_vitals', 'hangs', ...(hangErrors ? ['hang_errors'] : []),
     'frames', 'network', 'native_frames', 'exit_reasons', 'screenshot', 'masking', ...(logs ? ['logs'] : []),
     ...(previousRun ? ['previous_run'] : [])],
 } })

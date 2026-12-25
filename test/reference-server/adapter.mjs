@@ -298,7 +298,9 @@ if (!perRequest) {
 }
 reply({ hello: {
   sdk: sdk.name, version: sdk.version, contract: '1.3', skips: {},
-  capabilities: ['groups', 'release_on_events', 'server', 'context', 'gzip', 'exceptions', perRequest ? 'per_request' : 'signals'],
+  capabilities: [
+    ...(process.argv.includes('--k11') ? [] : ['groups', 'release_on_events']),
+    'server', 'context', 'gzip', 'exceptions', perRequest ? 'per_request' : 'signals'],
 } })
 const lines = createInterface({ input: process.stdin })
 for await (const line of lines) {

@@ -105,3 +105,31 @@ test.each([
   expect(await run('node test/reference-device/adapter.mjs ' + flag, selected, line => lines.push(line))).toBe(1)
   expect(lines.some(line => line.startsWith('FAIL ' + rule + ' '))).toBe(true)
 })
+
+test.each([
+  ['session mark', 'device', 'session_start', 'C-ID-5'],
+  ['session mark after refused event', 'device', 'session_start', 'C-ID-5'],
+  ['session mark on app start', 'device', 'session_start', 'C-ID-5'],
+  ['reserved properties', 'device', 'session_start', 'C-WIRE-4'],
+  ['release on events', 'device', 'release_on_events', 'C-AUTO-4'],
+  ['release on events', 'server', 'release_on_events', 'C-AUTO-4'],
+  ['release on performance events', 'device', 'release_on_events', 'C-AUTO-4'],
+  ['screen on events', 'device', 'screen_on_events', 'C-PERF-7'],
+  ['groups', 'device', 'groups', 'C-GRP-1', 'C-GRP-3'],
+  ['group limits', 'device', 'groups', 'C-GRP-2'],
+  ['per-call groups', 'server', 'groups', 'C-GRP-4', 'C-GRP-2'],
+  ['web source', 'device', 'web_source', 'C-PLAT-15'],
+  ['same-host referrer', 'device', 'web_source', 'C-PLAT-15'],
+  ['rage click', 'device', 'rage_click', 'C-FRU-1', 'C-FRU-2'],
+  ['not a rage click', 'device', 'rage_click', 'C-FRU-1'],
+  ['frustration caps', 'device', 'rage_click', 'C-FRU-3'],
+  ['frustration switches', 'device', 'rage_click', 'C-FRU-3'],
+  ['dead click', 'device', 'dead_click', 'C-FRU-1'],
+])('%s skips on the K11 %s adapter', async (id, profile, capability, ...rules) => {
+  const selected = scenarios.filter(s => s.id === id)
+  expect(selected).toHaveLength(1)
+  const lines: string[] = []
+  const result = await run(`node test/reference-${profile}/adapter.mjs --k11`, selected, line => lines.push(line))
+  expect(lines).toEqual(rules.map(rule => `SKIP ${rule} missing capability ${capability}`))
+  expect(result).toBe(0)
+})
