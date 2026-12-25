@@ -73,6 +73,7 @@ For `capture_error`, an object in `context` is error data and a string is a hand
 | `clock` | `advance_ms` (advance the SDK clock and run whatever became due) |
 | `group` | `type`, `group_id` (the account id, text or null), `props?`; server clients also take `distinct_id`. The command id stays in `id`. |
 | `track` (server) | `options.groups` maps account types to ids (C-GRP-4). |
+| `page` | `url`, `referrer?` — sent before `init`; the page's address and `document.referrer` (browser adapters only; others answer `unsupported`). |
 | `screen` | `name` (the public screen call) |
 | `route` | `path` (feed the SDK's automatic screen source, as a route change would; an SDK with no navigation to hook calls screen with its public route-naming function's result, the function `route_name` uses) |
 | `route_name` | `route` (value: the normalised name; pure) |

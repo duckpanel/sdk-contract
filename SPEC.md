@@ -244,6 +244,7 @@ The capability column lists the names used in adapter hello. PLATFORM difference
 | C-PLAT-12 | MAY | `console` enables explicit opt-in capture of console warnings and errors where a console hook exists. | R25, R35 |
 | C-PLAT-13 | MUST | `dev_environment` defaults to development on local browser pages or in the engine editor. Production builds outside development default to production. Detection depends on runtime signals. | R36 |
 | C-PLAT-14 | MUST | Declare each skip by rule ID and reason. Skip only for a documented platform limitation below or a missing applicable capability above, including sync_storage for C-ERR-6 when synchronous writes are unavailable. From contract 1.3 a rule of C-PERF, C-HANG or C-ATT, or C-NAT-2 or C-NAT-4, may also be skipped for a missing capability or a cell that the health telemetry table marks n/a or cannot, and C-HANG-1 where its hang cell says number. | SDK design §3 |
+| C-PLAT-15 | MUST | `web_source`: from contract 1.3 a browser client adds to the event that carries `$session_start` (C-ID-5) `$referrer_host`, the lower-case host name of `document.referrer` when there is one and its host name differs from the page's, and each of `$utm_source`, `$utm_medium`, `$utm_campaign`, `$utm_term` and `$utm_content` that the page address's query carries with a nonempty value, cut to 100 Unicode characters. No other event carries them. The full referrer, its path and query, and any other part of the address are never sent. | D5, contract 1.3 |
 
 Native-only tests cover C-PLAT-11. The adapter can request manual capture only.
 
@@ -267,6 +268,7 @@ Declare a 1.3 capability, or send a frame kind, only once the SDK's own tests sh
 | `session_start` | The first event queued in each session is marked (C-ID-5), and C-WIRE-4's reserved properties are dropped. |
 | `release_on_events` | `$release`, `$update_id` and a non-production `$environment` go on every event (C-AUTO-4). Server clients too. |
 | `groups` | `group()` and `$groups` (C-GRP). Device clients remember accounts; server clients take them per call. |
+| `web_source` | Referrer host and campaign tags on a session's first event (C-PLAT-15). Browser clients only. |
 | `screen_on_events` | Ordinary events carry the current screen (C-PERF-7). |
 | `previous_run` | Reports about an earlier run carry that run's values and `time` (C-ERR-6). Declared once every next-launch path the SDK has does so. |
 | `screenshot` | Screenshots can be attached (C-ATT-2, -3, -5, -6). |
