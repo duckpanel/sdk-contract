@@ -74,7 +74,8 @@ const performanceFields: Record<string, string[]> = {
   $frame_stats: ['$scene', '$buckets'],
   $network_stats: ['$endpoint', '$method', '$buckets', '$failed'],
 }
-const automatic = ['$platform', '$os', '$os_version', '$app_version', '$device_model']
+const releaseFields = ['$release', '$update_id', '$environment']
+const automatic = [...releaseFields, '$platform', '$os', '$os_version', '$app_version', '$device_model']
 const count = (v: unknown) => typeof v === 'number' && Number.isInteger(v) && v >= 0
 
 function performance(event: string, props: Fields, fail: (why: string) => void) {
@@ -94,8 +95,8 @@ function performance(event: string, props: Fields, fail: (why: string) => void) 
   }
   // C-SRV-11 uses C-SRV-5 automatic properties on server timings.
   const allowed = event === '$timing' && props.$platform === 'server'
-    ? ['$platform', '$runtime', '$runtime_version']
-    : event.endsWith('_stats') ? automatic : [...automatic, '$session_id']
+    ? [...releaseFields, '$platform', '$runtime', '$runtime_version']
+    : event.endsWith('_stats') ? automatic : [...automatic, '$session_id', '$session_start']
   for (const key of Object.keys(props)) {
     if (fields.includes(key) || allowed.includes(key)) continue
     if (event !== '$timing' || key.startsWith('$')) fail(key + ': unexpected performance property')
@@ -140,6 +141,8 @@ export function validateBatch(body: unknown, url: string): string[] {
     if ('ttl_days' in item && (typeof ttl_days !== 'number' || !Number.isInteger(ttl_days) ||
         ttl_days < 1 || ttl_days > 3650)) fail('ttl_days range is 1–3650 whole days')
     if (!object(props)) return fail('expected props object')
+    if ('$session_start' in props && (props.$session_start !== true || !props.$session_id || props.$platform === 'server'))
+      fail('$session_start requires true and a device session')
     if ('ttl_days' in props) fail('ttl_days inside props')
     if (Object.keys(props).length > 255) fail('more than 255 props')
     if (typeof event === 'string' && Object.hasOwn(performanceFields, event)) performance(event, props, fail)

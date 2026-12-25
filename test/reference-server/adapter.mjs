@@ -1,3 +1,4 @@
+import { dropReserved, releaseFields } from '../event-properties.mjs'
 import { createInterface } from 'node:readline'
 import { gzipSync } from 'node:zlib'
 
@@ -54,6 +55,7 @@ function init(key, settings = {}) {
   const endpoint = resolveEndpoint(settings.endpoint)
   if (!endpoint) return
   options = { ...settings, ttl: lifetime(settings.ttl) }
+  Object.assign(automatic, releaseFields(options))
   function clamp(name, fallback, min, max) {
     const value = settings[name] ?? fallback
     options[name] = Math.max(min, Math.min(max, value))
@@ -204,6 +206,7 @@ function record(call) {
   if (call.cmd === 'time_end') {
     event = '$timing'
     props = { ...call.props, ...automatic, $name: call.name, $duration_ms: clock - call.start }
+    dropReserved(props, warn)
     if (props.$duration_ms > 86400000) return warn('timer expired')
   } else if (call.cmd === 'capture_error') {
     event = '$error'
@@ -212,6 +215,7 @@ function record(call) {
   } else if (call.cmd === 'track') {
     event = call.event
     props = { ...props, ...call.props }
+    dropReserved(props, warn)
     if (typeof event !== 'string' || !event || [...event].length > 255 || refused.has(event) ||
         Object.keys(props).length > 255 || Object.values(props).some(v => bytes(v) > 8192 || !validDepth(v)))
       return warn('invalid event')
@@ -287,7 +291,7 @@ if (!perRequest) {
 }
 reply({ hello: {
   sdk: sdk.name, version: sdk.version, contract: '1.3', skips: {},
-  capabilities: ['server', 'context', 'gzip', 'exceptions', perRequest ? 'per_request' : 'signals'],
+  capabilities: ['release_on_events', 'server', 'context', 'gzip', 'exceptions', perRequest ? 'per_request' : 'signals'],
 } })
 const lines = createInterface({ input: process.stdin })
 for await (const line of lines) {

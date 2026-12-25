@@ -58,7 +58,7 @@ export const performance: Scenario[] = [
     const timing = (await flush()).find(e => e.event === '$timing')
     assert.ok(timing)
     const allowed = ['$name', '$duration_ms', 'x', '$platform', '$os', '$os_version',
-      '$app_version', '$device_model', '$session_id']
+      '$app_version', '$device_model', '$session_id', '$session_start', '$release', '$update_id', '$environment']
     for (const key of Object.keys(timing.props)) assert.ok(allowed.includes(key), key)
     assert.notEqual(timing.props.$platform, 'super')
     assert.equal(timing.props.x, 1)

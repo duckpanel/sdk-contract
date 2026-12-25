@@ -2,7 +2,7 @@ import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { expect, test } from 'vitest'
 
-const deviceOnly = /\bC-(API-1|AUTO-\d+|ID-[134]|OPT-\d+|RETRY-4|TTL-7|ERR-[56]|PLAT-(1|[5-9]|1[1-3]))\b/
+const deviceOnly = /\bC-(API-1|AUTO-[123]|ID-[1345]|OPT-\d+|RETRY-4|TTL-7|ERR-[56]|PLAT-(1|[5-9]|1[1-3]))\b/
 
 test.concurrent.each(['signals', 'per_request'])('reference server with %s', async mode => {
   const { stdout } = await promisify(execFile)(process.execPath,
@@ -12,6 +12,7 @@ test.concurrent.each(['signals', 'per_request'])('reference server with %s', asy
     })
   expect(stdout).not.toMatch(/^FAIL /m)
   expect(stdout).not.toMatch(deviceOnly)
+  expect(stdout).toContain('PASS C-AUTO-4\n')
   expect(stdout).toContain('PASS C-TIME-3\n')
   for (const id of [1, 2, 3]) expect(stdout).toContain(`PASS C-END-${id}\n`)
   expect(stdout.match(/^SKIP .+$/gm) ?? []).toEqual(

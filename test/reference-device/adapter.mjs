@@ -1,3 +1,4 @@
+import { dropReserved, releaseFields } from '../event-properties.mjs'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { gzipSync } from 'node:zlib'
 import { existsSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs'
@@ -31,6 +32,7 @@ const loads = []
 let vitals
 let clock = 0
 let registered = {}
+let lastEvent
 let session = crypto.randomUUID()
 let options, url, distinct_id, optedOut, screen
 
@@ -180,7 +182,17 @@ function finishWindow() {
 
 function record(event, props, caller) {
   const summary = event === '$frame_stats' || event === '$network_stats'
-  queue.push({ event, distinct_id, time: Date.now(), props: { ...props, $platform: 'web', ...(summary ? {} : { $session_id: session }), ...caller } })
+  const fields = { ...props, $platform: 'web', ...releaseFields(options) }
+  if (!summary) {
+    if (clock - lastEvent > 1800000) {
+      session = crypto.randomUUID()
+      lastEvent = undefined
+    }
+    fields.$session_id = session
+    if (lastEvent === undefined || process.argv.includes('--mark-every-event')) fields.$session_start = true
+    lastEvent = clock
+  }
+  queue.push({ event, distinct_id, time: Date.now(), props: { ...fields, ...caller } })
 }
 
 let uploading = false
@@ -249,9 +261,16 @@ function report(type, mechanism, fatal, frames = []) {
   })
 }
 
+function saveReport(file) {
+  const event = queue.pop()
+  delete event.props.$session_start
+  writeFileSync(file, JSON.stringify(event))
+}
+
 // A report about an earlier run, as a faulty SDK would send it when a test flag asks.
 function recovered(event) {
   const { props } = event
+  delete props.$session_start
   if (recoverNow) event.time = Date.now()
   if (recoverNewRun) Object.assign(props, { $release: options.release, $app_version: options.app_version })
   if (recoverNewEnvironment) props.$environment = options.environment ?? 'production'
@@ -275,7 +294,7 @@ function readExit(run) {
       // The exit record knows the run only from the run file: no trail or screen was saved.
       const event = queue.pop()
       event.time = time
-      Object.assign(event.props, { $release: run.release, $app_version: run.app_version,
+      Object.assign(event.props, { $release: run.release, $update_id: run.update_id, $app_version: run.app_version,
         $environment: run.environment, $session_id: run.session, $trail: [], $screen_name: undefined })
       recovered(event)
     }
@@ -301,7 +320,8 @@ function command(call) {
       else newIdentity()
       if (existsSync(crashFile) && existsSync(exitFile)) unlinkSync(exitFile)
       readExit(existsSync(runFile) ? JSON.parse(readFileSync(runFile, 'utf8')) : {})
-      writeFileSync(runFile, JSON.stringify({ release: options.release, app_version: options.app_version,
+      lastEvent = undefined
+      writeFileSync(runFile, JSON.stringify({ update_id: options.update_id, release: options.release, app_version: options.app_version,
         environment: options.environment ?? 'production', session }))
       if (existsSync(crashFile)) {
         recovered(JSON.parse(readFileSync(crashFile, 'utf8')))
@@ -322,6 +342,7 @@ function command(call) {
       else {
         newIdentity()
         session = crypto.randomUUID()
+        lastEvent = undefined
       }
       queue.length = trail.length = 0
       registered = {}
@@ -340,11 +361,13 @@ function command(call) {
     case 'flush': return flush()
   }
   if (optedOut) return
+  if (props) dropReserved(props, warn)
   switch (cmd) {
     case 'register':
       Object.assign(registered, props)
       return
     case 'track':
+      if (!call.event) return warn('empty event name')
       if (refused.has(call.event)) return warn('reserved event')
       record(call.event, registered, props)
       trail.push({ time: Date.now(), kind: 'event', message: call.event, data: {} })
@@ -362,7 +385,7 @@ function command(call) {
       }
       if (hangErrors && options.capture_errors !== false && duration_ms >= (options.hang_error_ms ?? 2000)) {
         report('Hang', 'hang', !recovers, [{ kind: 'text', function: 'main', file: 'app.js', in_app: true }])
-        if (!recovers) writeFileSync(hangFile, JSON.stringify(queue.pop()))
+        if (!recovers) saveReport(hangFile)
       }
       return
     }
@@ -430,7 +453,7 @@ function command(call) {
         $frames: ['0x100010', '0x100020'].map(addr => ({ kind: 'native', addr, module: 0 })),
         $modules: [{ name: 'libreference.so', base: '0x100000', debug_id: 'a'.repeat(40), arch: 'arm64' }],
       })
-      writeFileSync(crashFile, JSON.stringify(queue.pop()))
+      saveReport(crashFile)
       return
     case 'attachment_source':
       source = call
@@ -468,7 +491,7 @@ function command(call) {
 
 reply({ hello: {
   sdk: sdk.name, version: sdk.version, contract: '1.3', skips: {},
-  capabilities: ['lifecycle', 'app_start', 'screen_load', 'web_vitals', 'hangs', ...(hangErrors ? ['hang_errors'] : []),
+  capabilities: ['session_start', 'release_on_events', 'lifecycle', 'app_start', 'screen_load', 'web_vitals', 'hangs', ...(hangErrors ? ['hang_errors'] : []),
     'frames', 'network', 'native_frames', 'exit_reasons', 'screenshot', 'masking', ...(logs ? ['logs'] : []),
     ...(previousRun ? ['previous_run'] : [])],
 } })

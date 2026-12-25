@@ -34,6 +34,7 @@ function previousRun(after: string, need: string, death: (c: Client) => Promise<
     const recovered = () => events().find(e => e.event === '$error' && e.props.$fatal === true)
     await wait(() => !!recovered())
     const { time, props } = recovered()!
+    assert.ok(!('$session_start' in props))
     for (const [key, value] of Object.entries({ ...before, $session_id, $screen_name: 'Play' }))
       if (props[key] !== undefined) assert.equal(props[key], value, key + ' is not the earlier run\'s')
     const trail = (props.$trail ?? []) as Record<string, unknown>[]

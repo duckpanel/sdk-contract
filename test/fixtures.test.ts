@@ -162,3 +162,14 @@ test('native module ids are UUID text on Apple platforms and ELF hex on Android'
     }
   }
 })
+
+test('a session mark must be true and accompany a session id', () => {
+  const { body, url } = request()
+  const props = body.events[0].props
+  delete props.$session_id
+  props.$session_start = true
+  expect(validateBatch(body, url).join()).toContain('$session_start')
+  props.$session_id = 's'
+  props.$session_start = false
+  expect(validateBatch(body, url).join()).toContain('$session_start')
+})

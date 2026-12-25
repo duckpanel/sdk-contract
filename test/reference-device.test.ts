@@ -82,3 +82,15 @@ test('previous-run scenarios fail the new run\'s values or time and skip without
   expect(await runWith(' --no-previous-run', previous.map(s => s.id))).toBe(0)
   expect(lines).toEqual(['SKIP C-ERR-6 missing capability previous_run'])
 }, 150_000)
+
+test.each([
+  ['session mark', 'session_start', '--mark-every-event', 'C-ID-5'],
+  ['release on events', 'release_on_events', '--production-environment', 'C-AUTO-4'],
+])('%s detects a broken adapter', async (id, capability, flag, rule) => {
+  const selected = scenarios.filter(s => s.id === id)
+  expect(selected[0]?.needs).toContain(capability)
+  expect(selected[0].minContract).toBe('1.3')
+  const lines: string[] = []
+  expect(await run('node test/reference-device/adapter.mjs ' + flag, selected, line => lines.push(line))).toBe(1)
+  expect(lines[0]).toContain('FAIL ' + rule + ' ')
+})
