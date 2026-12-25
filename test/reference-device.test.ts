@@ -95,3 +95,13 @@ test.each([
   expect(await run('node test/reference-device/adapter.mjs ' + flag, selected, line => lines.push(line))).toBe(1)
   expect(lines[0]).toContain('FAIL ' + rule + ' ')
 })
+
+test.each([
+  ['--frustration-text', 'rage click', 'C-FRU-2'],
+  ['--no-frustration-cap', 'frustration caps', 'C-FRU-3'],
+])('%s fails its frustration rule', async (flag, id, rule) => {
+  const lines: string[] = []
+  const selected = scenarios.filter(s => s.id === id)
+  expect(await run('node test/reference-device/adapter.mjs ' + flag, selected, line => lines.push(line))).toBe(1)
+  expect(lines.some(line => line.startsWith('FAIL ' + rule + ' '))).toBe(true)
+})

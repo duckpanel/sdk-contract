@@ -1,0 +1,39 @@
+{
+  "_url": "/v1/batch?key=test",
+  "batch_id": "d3e11642-7016-4c0b-b588-fc14d3c2e669",
+  "sdk": {
+    "name": "web",
+    "version": "1.0.0"
+  },
+  "events": [
+    {
+      "event": "$frustration",
+      "time": 1773100800000,
+      "distinct_id": "user-1",
+      "props": {
+        "$platform": "web",
+        "$os": "linux",
+        "$session_id": "session-1",
+        "$kind": "rage_click",
+        "$target": "button#pay",
+        "$x": 200,
+        "$y": 300,
+        "$count": 5
+      }
+    },
+    {
+      "event": "$frustration",
+      "time": 1773100806000,
+      "distinct_id": "user-1",
+      "props": {
+        "$platform": "web",
+        "$os": "linux",
+        "$session_id": "session-1",
+        "$kind": "dead_click",
+        "$target": "button#pay",
+        "$x": 200,
+        "$y": 300
+      }
+    }
+  ]
+}

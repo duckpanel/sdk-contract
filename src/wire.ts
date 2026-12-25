@@ -72,6 +72,7 @@ function property(name: string, value: unknown, report: Fields | undefined): str
 }
 
 const performanceFields: Record<string, string[]> = {
+  $frustration: ['$kind', '$target', '$x', '$y', '$count', '$screen_name'],
   $timing: ['$name', '$duration_ms'],
   $app_start: ['$duration_ms', '$start_kind'],
   $screen_load: ['$screen_name', '$duration_ms'],
@@ -87,7 +88,15 @@ const count = (v: unknown) => typeof v === 'number' && Number.isInteger(v) && v 
 
 function performance(event: string, props: Fields, fail: (why: string) => void) {
   const fields = performanceFields[event]
-  for (const key of fields) {
+  if (event === '$frustration') {
+    const { $kind, $target, $x, $y, $count, $session_id } = props
+    if (typeof $session_id !== 'string' || !$session_id) fail('invalid $session_id')
+    if (typeof $target !== 'string' || !$target || [...$target].length > 120) fail('invalid $target')
+    if (!natural($x) || $x > 1000 || !natural($y) || $y > 1000) fail('invalid click coordinates')
+    if ($kind === 'rage_click') {
+      if (!natural($count) || $count < 3 || $count > 50) fail('invalid $count')
+    } else if ($kind !== 'dead_click' || '$count' in props) fail('invalid click kind or count')
+  } else for (const key of fields) {
     const optional = event === '$web_vitals' && key !== '$page' || event === '$hang' && key === '$screen_name'
     if (optional && !(key in props)) continue
     const value = props[key]

@@ -201,3 +201,16 @@ test.each(['$referrer_host', '$utm_source', '$utm_medium', '$utm_campaign', '$ut
     body.events[0].props[key] = 1
     expect(validateBatch(body, url).join()).toContain(key + ': expected text')
   })
+
+test('invalid frustration fields are reported on their own event', () => {
+  const { body, url } = request()
+  const valid = { $session_id: 's', $kind: 'rage_click', $count: 3, $target: 'button', $x: 0, $y: 1000 }
+  for (const change of [{ $kind: 'other' }, { $kind: 'dead_click' }, { $count: 2 }, { $count: 51 },
+    { $x: -1 }, { $y: 1001 }, { $x: 1.5 }, { $target: '' }, { $target: 'a'.repeat(121) },
+    { $session_id: '' }, { caller: true }, { $groups: { team: 'a' } }]) {
+    body.events[1] = { ...body.events[0], event: '$frustration', props: { ...valid, ...change } }
+    const errors = validateBatch(body, url)
+    expect(errors.length, JSON.stringify(change)).toBeGreaterThan(0)
+    expect(errors.every(reason => reason.startsWith('events[1]:'))).toBe(true)
+  }
+})

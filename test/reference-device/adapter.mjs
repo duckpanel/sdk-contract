@@ -8,7 +8,7 @@ import { createInterface } from 'node:readline'
 const sdk = { name: 'reference-device', version: '1.3.0' }
 const reply = value => console.log(JSON.stringify(value))
 const warn = warning => reply({ warning })
-const refused = new Set(['$error', '$timing', '$app_start', '$screen_load', '$web_vitals', '$hang', '$frame_stats', '$network_stats'])
+const refused = new Set(['$error', '$timing', '$app_start', '$screen_load', '$web_vitals', '$hang', '$frame_stats', '$network_stats', '$frustration', '$group_set'])
 const idFile = join(process.env.DUCKPANEL_CONFORMANCE_STATE_DIR, 'anonymous')
 const crashFile = join(process.env.DUCKPANEL_CONFORMANCE_STATE_DIR, 'crash')
 const hangErrors = !process.argv.includes('--hang-number')
@@ -205,6 +205,57 @@ function finishWindow() {
   clearWindow()
 }
 
+const pending = []
+let signals = 0
+const sentAt = new Map()
+
+function newSession() {
+  session = crypto.randomUUID()
+  lastEvent = undefined
+  signals = 0
+  sentAt.clear()
+}
+
+function click({ x, y, target, no_frustration, then }) {
+  if (then === 'change') for (const burst of pending) burst.dead.length = 0
+  if (options.frustration === false || no_frustration || target.kind === 'text_field') return
+  let burst = pending.at(-1)
+  if (!burst || Math.hypot(x - burst.x, y - burst.y) > 30) {
+    burst = { x, y, target, count: 0, dead: [] }
+    pending.push(burst)
+  }
+  burst.count++
+  burst.due = clock + 1000
+  if (burst.count < 3 && target.kind === 'button' && then !== 'change')
+    burst.dead.push({ x, y, target })
+}
+
+function finishClicks(end) {
+  while (pending.length && pending[0].due <= end) {
+    const burst = pending.shift()
+    clock = burst.due
+    if (burst.count >= 3) signal(burst)
+    else for (const item of burst.dead) signal(item)
+  }
+  clock = end
+}
+
+function signal({ x, y, target, count = 1 }) {
+  if (clock - lastEvent > 1800000) newSession()
+  let name = target.kind
+  if (target.id) name += '#' + routeName(target.id)
+  if (target.test_id) name += '[data-testid=' + routeName(target.test_id) + ']'
+  if (process.argv.includes('--frustration-text')) name += [target.text, target.label, target.value].join('')
+  const $target = [...name].slice(0, 120).join('')
+  if (!process.argv.includes('--no-frustration-cap') &&
+      (signals >= 10 || clock - sentAt.get($target) < 5000)) return
+  signals++
+  sentAt.set($target, clock)
+  record('$frustration', { $target, $kind: count >= 3 ? 'rage_click' : 'dead_click',
+    $count: count >= 3 ? Math.min(50, count) : undefined, $screen_name: screen,
+    $x: Math.round(x / 2), $y: Math.round(y) })
+}
+
 function ordinary(event, props) {
   record(event, { ...registered, ...groupProps(), $screen_name: screen }, props)
 }
@@ -214,8 +265,7 @@ function record(event, props, caller) {
   const fields = { ...props, $platform: 'web', ...releaseFields(options) }
   if (!summary) {
     if (clock - lastEvent > 1800000) {
-      session = crypto.randomUUID()
-      lastEvent = undefined
+      newSession()
     }
     fields.$session_id = session
     if (lastEvent === undefined || process.argv.includes('--mark-every-event'))
@@ -368,7 +418,7 @@ function command(call) {
       }
       return
     case 'clock':
-      clock += call.advance_ms
+      finishClicks(clock + call.advance_ms)
       if (windowEnd !== undefined && clock >= windowEnd) finishWindow()
       return
     case 'route_name': return routeName(call.route)
@@ -383,12 +433,12 @@ function command(call) {
       else {
         saveGroups({})
         newIdentity()
-        session = crypto.randomUUID()
-        lastEvent = undefined
+        newSession()
       }
       queue.length = trail.length = 0
       registered = {}
       for (const id of held.keys()) discard(id)
+      pending.length = 0
       timers.clear()
       clearWindow()
       loads.length = 0
@@ -405,6 +455,7 @@ function command(call) {
   if (optedOut) return
   if (props) dropReserved(props, warn)
   switch (cmd) {
+    case 'click': return click(call)
     case 'group': {
       if (!validGroup(call)) return warn('invalid group')
       const next = { ...groups, [call.type]: call.group_id }
@@ -554,7 +605,7 @@ function command(call) {
 
 reply({ hello: {
   sdk: sdk.name, version: sdk.version, contract: '1.3', skips: {},
-  capabilities: ['web_source', 'groups', 'session_start', 'release_on_events', 'screen_on_events', 'lifecycle', 'app_start', 'screen_load', 'web_vitals', 'hangs', ...(hangErrors ? ['hang_errors'] : []),
+  capabilities: ['rage_click', 'dead_click', 'web_source', 'groups', 'session_start', 'release_on_events', 'screen_on_events', 'lifecycle', 'app_start', 'screen_load', 'web_vitals', 'hangs', ...(hangErrors ? ['hang_errors'] : []),
     'frames', 'network', 'native_frames', 'exit_reasons', 'screenshot', 'masking', ...(logs ? ['logs'] : []),
     ...(previousRun ? ['previous_run'] : [])],
 } })
