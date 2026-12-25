@@ -133,3 +133,10 @@ test.each([
   expect(lines).toEqual(rules.map(rule => `SKIP ${rule} missing capability ${capability}`))
   expect(result).toBe(0)
 })
+
+test('reference device ignores calls before init', async () => {
+  const early = scenarios.filter(s => s.id === 'before init')
+  const lines: string[] = []
+  expect(await run('node test/reference-device/adapter.mjs', early, line => lines.push(line))).toBe(0)
+  expect(lines).toEqual(['PASS C-API-3'])
+}, 60_000)

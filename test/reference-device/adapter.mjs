@@ -262,7 +262,7 @@ function ordinary(event, props) {
 
 function record(event, props, caller) {
   const summary = event === '$frame_stats' || event === '$network_stats'
-  const fields = { ...props, $platform: 'web', ...releaseFields(options) }
+  const fields = { ...props, $platform: 'web', ...releaseFields(options ?? {}) }
   if (!summary) {
     if (clock - lastEvent > 1800000) {
       newSession()
