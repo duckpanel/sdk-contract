@@ -234,13 +234,14 @@ A screenshot or a device log can be attached to an error report. The device list
 
 **Shared rules a server client must also meet, unchanged:** C-API-2, C-API-3, C-API-4,
 C-API-5; all C-WIRE; C-END-1 to C-END-3; C-BATCH-1, C-BATCH-2, C-BATCH-4 and C-BATCH-3 for the in-memory
-queue; C-RETRY-1, C-RETRY-2, C-RETRY-3; C-ID-2 (with the call's distinct_id);
+queue; C-RETRY-1, C-RETRY-2, C-RETRY-3; C-ID-2 (with the call's distinct_id); C-AUTO-4; C-GRP-2;
 C-TTL-1 to C-TTL-6; C-ERR-1 to C-ERR-4; C-PLAT-2, C-PLAT-3, C-PLAT-4, C-PLAT-10, C-PLAT-14; C-TIME-3; C-NAT-1, C-NAT-2, C-NAT-3.
 
 **Not applicable to server clients:** C-API-1 (replaced by C-SRV-2), C-AUTO-1 and
 C-AUTO-2 (replaced by C-SRV-5), C-AUTO-3 (replaced by C-SRV-5's merge order), C-ID-1,
-C-ID-3, C-ID-4, all C-OPT, C-RETRY-4, C-TTL-7, C-ERR-5, C-ERR-6, C-PLAT-1, C-PLAT-5 to
-C-PLAT-9, C-PLAT-11 to C-PLAT-13, C-TIME-1, C-TIME-2, all C-PERF, C-NAT-4, all C-HANG, all C-ATT.
+C-ID-3, C-ID-4, C-ID-5, all C-OPT, C-RETRY-4, C-TTL-7, C-ERR-5, C-ERR-6, C-PLAT-1, C-PLAT-5 to
+C-PLAT-9, C-PLAT-11 to C-PLAT-13, C-PLAT-15, C-TIME-1, C-TIME-2, all C-PERF, C-NAT-4, all C-HANG, all C-ATT,
+C-GRP-1, C-GRP-3, all C-FRU.
 
 ## Capabilities
 
@@ -261,7 +262,7 @@ The capability column lists the names used in adapter hello. PLATFORM difference
 | C-PLAT-11 | MUST | `auto_errors` captures available uncaught errors when enabled. Use the platform sources below. Runtime hooks vary by engine version. From contract 1.3 a hook never reports an interrupt or a requested exit: Ctrl-C or SIGINT, a normal or requested process exit, or a cancellation the runtime raises as an exception (Python's KeyboardInterrupt, SystemExit, GeneratorExit and asyncio.CancelledError, Ruby's Interrupt and SystemExit, Kotlin coroutines' CancellationException, Swift's CancellationError, .NET's OperationCanceledException). It passes them to the previous handler and sends nothing. Where the runtime has no global hook for uncaught errors (Go), provide its idiomatic catch-all instead: a deferred recover helper that reports the panic with $handled false and $fatal true, then panics again. | R35 |
 | C-PLAT-12 | MAY | `console` enables explicit opt-in capture of console warnings and errors where a console hook exists. | R25, R35 |
 | C-PLAT-13 | MUST | `dev_environment` defaults to development on local browser pages or in the engine editor. Production builds outside development default to production. Detection depends on runtime signals. | R36 |
-| C-PLAT-14 | MUST | Declare each skip by rule ID and reason. Skip only for a documented platform limitation below or a missing applicable capability above, including sync_storage for C-ERR-6 when synchronous writes are unavailable. From contract 1.3 a rule of C-PERF, C-HANG or C-ATT, or C-NAT-2 or C-NAT-4, may also be skipped for a missing capability or a cell that the health telemetry table marks n/a or cannot, and C-HANG-1 where its hang cell says number. | SDK design §3 |
+| C-PLAT-14 | MUST | Declare each skip by rule ID and reason. Skip only for a documented platform limitation below or a missing applicable capability above, including sync_storage for C-ERR-6 when synchronous writes are unavailable. From contract 1.3 a rule of C-PERF, C-HANG, C-ATT, C-FRU or C-GRP, or C-NAT-2, C-NAT-4, C-ID-5, C-AUTO-4 or C-PLAT-15, may also be skipped for a missing capability or a cell that the health telemetry table marks n/a or cannot, and C-HANG-1 where its hang cell says number. | SDK design §3 |
 | C-PLAT-15 | MUST | `web_source`: from contract 1.3 a browser client adds to the event that carries `$session_start` (C-ID-5) `$referrer_host`, the lower-case host name of `document.referrer` when there is one and its host name differs from the page's, and each of `$utm_source`, `$utm_medium`, `$utm_campaign`, `$utm_term` and `$utm_content` that the page address's query carries with a nonempty value, cut to 100 Unicode characters. No other event carries them. The full referrer, its path and query, and any other part of the address are never sent. | D5, contract 1.3 |
 
 Native-only tests cover C-PLAT-11. The adapter can request manual capture only.
@@ -374,3 +375,34 @@ screenshot (M = automatic masking, R = marked regions) · `LG` device log
     carries no debug id.
 17. Defold has no built-in screen capture without a native extension.
 18. On iOS, tvOS and visionOS. macOS keeps no exit record and gives nothing to deduce an out-of-memory kill from, so no `oom` report is sent there.
+
+## Contract 1.3 event additions by SDK
+
+Same cell meanings, plus `later`: not owed in this release. Columns: SS `session_start` · RL `release_on_events` · SC `screen_on_events` ·
+GR `groups` · WS `web_source` · RC `rage_click` · DC `dead_click`.
+
+| SDK | SS | RL | SC | GR | WS | RC | DC |
+|---|---|---|---|---|---|---|---|
+| JS web (+ frameworks, script tag) | yes | yes | yes | yes | yes | yes | yes |
+| JS React Native (+ Expo) | yes | yes | yes | yes | n/a | yes | cannot ¹ |
+| JS Electron | yes | yes | yes | yes | n/a | yes | yes |
+| JS server, node (Workers, Deno, Bun) | n/a | yes | n/a | yes | n/a | n/a | n/a |
+| Kotlin Android | yes | yes | yes | yes | n/a | yes | cannot ¹ |
+| Kotlin core (plain JVM) | yes | yes | yes | yes | n/a | n/a | n/a |
+| Swift iOS | yes | yes | yes | yes | n/a | yes | cannot ¹ |
+| Swift macOS, tvOS, watchOS, visionOS | yes | yes | yes | yes | n/a | later ² | later ² |
+| .NET core | yes | yes | yes | yes | n/a | n/a | n/a |
+| Unity | yes | yes | yes | yes | n/a | n/a ³ | n/a ³ |
+| Dart core | yes | yes | yes | yes | n/a | n/a | n/a |
+| Flutter | yes | yes | yes | yes | n/a | yes | cannot ¹ |
+| Rust core | yes | yes | yes | yes | n/a | n/a | n/a |
+| Rust Bevy | yes | yes | yes | yes | n/a | n/a ³ | n/a ³ |
+| Rust Tauri | yes | yes | yes | yes | n/a | later | later |
+| Python, Go, Ruby, Elixir device clients | yes | yes | yes | yes | n/a | n/a | n/a |
+| Python, Go, Ruby, Elixir, PHP server clients | n/a | yes | n/a | yes | n/a | n/a | n/a |
+| Godot GDScript | yes | yes | yes | yes | n/a | n/a ³ | n/a ³ |
+| Lua: Defold and plain Lua | yes | yes | yes | yes | n/a | n/a ³ | n/a ³ |
+
+1. No mobile toolkit gives an honest "nothing happened" signal after a tap.
+2. Pointer and remote input differ.
+3. Fast repeated input is ordinary play in a game; a rule that fires on it would be noise.
