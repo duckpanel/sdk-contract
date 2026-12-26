@@ -54,7 +54,8 @@ function validCommit(value?: string) {
 
 type Values = Partial<Record<'commit' | 'branch' | 'repository', string>>
 
-function sources(options: Values, git: Values, env: Record<string, string>) {
+function sources(options: Values, git: Values & { tracked?: boolean }, env: Record<string, string>) {
+  if (git.tracked === false) git = {}
   const first = (keys: string[]) => keys.map(key => env[key]).find(Boolean)
   const commit = options.commit || validCommit(git.commit) || validCommit(first(cases.commit_variables))
   const branch = options.branch || git.branch || first(cases.branch_variables)
@@ -149,6 +150,9 @@ test('example registration request', () => {
 test('build steps specify remotes, upload addresses and debug builds', () => {
   const lines = readFileSync('SPEC.md', 'utf8').split('\n')
   const row = (id: number) => lines.find(line => line.startsWith(`| C-BUILD-${id} |`))
+  expect(row(4)).toContain('only when the project folder is tracked in that repository at `HEAD`')
+  expect(row(4)).toContain('`git rev-parse HEAD:./`')
+  expect(row(4)).toContain('takes nothing from `git` and still reads the environment.')
   expect(row(4)).toContain('`user@host:path`')
   expect(row(4)).not.toContain('`git@host:path`')
   expect(row(5)).toContain('or that has a query or a fragment, is one warning and nothing is sent.')

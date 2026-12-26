@@ -381,6 +381,37 @@
       "git": {},
       "env": {},
       "expect": {}
+    },
+    {
+      "options": {},
+      "git": {
+        "tracked": false,
+        "commit": "9fceb02a1234567890abcdef1234567890abcdef",
+        "branch": "main",
+        "repository": "git@github.com:acme/parent.git"
+      },
+      "env": {
+        "GITHUB_SHA": "abcdabcdabcdabcdabcdabcdabcdabcdabcdabcd",
+        "GITHUB_HEAD_REF": "feature",
+        "GITHUB_SERVER_URL": "https://github.com",
+        "GITHUB_REPOSITORY": "acme/app"
+      },
+      "expect": {
+        "commit": "abcdabcdabcdabcdabcdabcdabcdabcdabcdabcd",
+        "branch": "feature",
+        "repository": "https://github.com/acme/app"
+      }
+    },
+    {
+      "options": {},
+      "git": {
+        "tracked": false,
+        "commit": "9fceb02a1234567890abcdef1234567890abcdef",
+        "branch": "main",
+        "repository": "git@github.com:acme/parent.git"
+      },
+      "env": {},
+      "expect": {}
     }
   ],
   "bodies": [
