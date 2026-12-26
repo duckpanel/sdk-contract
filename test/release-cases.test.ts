@@ -145,3 +145,13 @@ test('example registration request', () => {
     headers: { authorization: 'Bearer <upload token>', 'content-type': 'application/json' },
   })
 })
+
+test('build steps specify remotes, upload addresses and debug builds', () => {
+  const lines = readFileSync('SPEC.md', 'utf8').split('\n')
+  const row = (id: number) => lines.find(line => line.startsWith(`| C-BUILD-${id} |`))
+  expect(row(4)).toContain('`user@host:path`')
+  expect(row(4)).not.toContain('`git@host:path`')
+  expect(row(5)).toContain('or that has a query or a fragment, is one warning and nothing is sent.')
+  expect(row(5)).toContain('C-END-1 binds SDKs, not build steps.')
+  expect(row(3)).toContain('is never stamped, even when a release is given.')
+})
