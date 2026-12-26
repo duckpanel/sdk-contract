@@ -1,0 +1,419 @@
+{
+  "paths": [
+    {
+      "release": "1.4.0 (212)",
+      "path": "/v1/releases/1.4.0%20%28212%29"
+    },
+    {
+      "release": "1.2.0+9fceb02",
+      "path": "/v1/releases/1.2.0%2B9fceb02"
+    },
+    {
+      "release": "app/1+2",
+      "path": "/v1/releases/app%2F1%2B2"
+    },
+    {
+      "release": "v1.0-beta_2~rc",
+      "path": "/v1/releases/v1.0-beta_2~rc"
+    },
+    {
+      "release": "é界",
+      "path": "/v1/releases/%C3%A9%E7%95%8C"
+    },
+    {
+      "release": "a%b?c#d&e=f",
+      "path": "/v1/releases/a%25b%3Fc%23d%26e%3Df"
+    },
+    {
+      "release": "app🚀",
+      "path": "/v1/releases/app%F0%9F%9A%80"
+    },
+    {
+      "release": "!'()*",
+      "path": "/v1/releases/%21%27%28%29%2A"
+    }
+  ],
+  "names": [
+    {
+      "length": 0,
+      "registered": false
+    },
+    {
+      "length": 1,
+      "registered": true
+    },
+    {
+      "length": 200,
+      "registered": true
+    },
+    {
+      "length": 201,
+      "registered": false
+    },
+    {
+      "length": 200,
+      "character": "é",
+      "registered": true
+    },
+    {
+      "length": 200,
+      "character": "🚀",
+      "registered": true
+    }
+  ],
+  "web_names": [
+    {
+      "version": "1.2.0",
+      "commit": "9fceb02a1234567890abcdef1234567890abcdef",
+      "release": "1.2.0+9fceb02"
+    },
+    {
+      "version": "",
+      "commit": "9fceb02a1234567890abcdef1234567890abcdef",
+      "release": "9fceb02a1234"
+    },
+    {
+      "version": null,
+      "commit": "9fceb02a1234567890abcdef1234567890abcdef",
+      "release": "9fceb02a1234"
+    },
+    {
+      "version": "1.2.0",
+      "commit": null,
+      "release": null
+    },
+    {
+      "version": "2",
+      "commit": "ABCDABCDABCDABCDABCDABCDABCDABCDABCDABCDABCDABCDABCDABCDABCDABCD",
+      "release": "2+abcdabc"
+    }
+  ],
+  "repositories": [
+    {
+      "remote": "git@github.com:acme/app.git",
+      "repository": "https://github.com/acme/app"
+    },
+    {
+      "remote": "https://github.com/acme/app.git",
+      "repository": "https://github.com/acme/app"
+    },
+    {
+      "remote": "https://user:token@github.com/acme/app.git",
+      "repository": "https://github.com/acme/app"
+    },
+    {
+      "remote": "https://x-access-token:secret@github.com/acme/app",
+      "repository": "https://github.com/acme/app"
+    },
+    {
+      "remote": "https://github.com/acme/app.git?x=1#y",
+      "repository": "https://github.com/acme/app"
+    },
+    {
+      "remote": "github.com:acme/app.git///?x=1#y",
+      "repository": "https://github.com/acme/app"
+    },
+    {
+      "remote": "ssh://git@example.com:2222/acme/app.git",
+      "repository": "https://example.com/acme/app"
+    },
+    {
+      "remote": "git://example.com/acme/app.git",
+      "repository": "https://example.com/acme/app"
+    },
+    {
+      "remote": "git://user@example.com:123/acme/app.git",
+      "repository": "https://example.com/acme/app"
+    },
+    {
+      "remote": "http://localhost:3000/acme/app.git/",
+      "repository": "http://localhost:3000/acme/app"
+    },
+    {
+      "remote": "https://example.com:8443/acme/app.git/",
+      "repository": "https://example.com:8443/acme/app"
+    },
+    {
+      "remote": "/srv/git/app.git",
+      "repository": null
+    },
+    {
+      "remote": "file:///srv/git/app.git",
+      "repository": null
+    },
+    {
+      "remote": "../app",
+      "repository": null
+    },
+    {
+      "remote": "",
+      "repository": null
+    },
+    {
+      "remote": "ftp://example.com/acme/app.git",
+      "repository": null
+    }
+  ],
+  "commit_variables": [
+    "GITHUB_SHA",
+    "CI_COMMIT_SHA",
+    "VERCEL_GIT_COMMIT_SHA",
+    "CF_PAGES_COMMIT_SHA",
+    "BITBUCKET_COMMIT",
+    "CIRCLE_SHA1",
+    "BUILDKITE_COMMIT",
+    "BITRISE_GIT_COMMIT",
+    "EAS_BUILD_GIT_COMMIT_HASH"
+  ],
+  "branch_variables": [
+    "GITHUB_HEAD_REF",
+    "CI_MERGE_REQUEST_SOURCE_BRANCH_NAME",
+    "CI_COMMIT_BRANCH",
+    "VERCEL_GIT_COMMIT_REF",
+    "CF_PAGES_BRANCH",
+    "BITBUCKET_BRANCH",
+    "CIRCLE_BRANCH",
+    "BITRISE_GIT_BRANCH"
+  ],
+  "sources": [
+    {
+      "options": {
+        "commit": "Manual",
+        "branch": "tag",
+        "repository": "https://gitlab.com/acme/app.git"
+      },
+      "git": {
+        "commit": "9FCEB02A1234567890ABCDEF1234567890ABCDEF",
+        "branch": "main",
+        "repository": "git@github.com:acme/app.git"
+      },
+      "env": {
+        "CI_COMMIT_SHA": "9fceb02a1234567890abcdef1234567890abcdef",
+        "CI_MERGE_REQUEST_SOURCE_BRANCH_NAME": "merge",
+        "CI_COMMIT_BRANCH": "next",
+        "CI_PROJECT_URL": "https://gitlab.com/acme/app"
+      },
+      "expect": {
+        "commit": "Manual",
+        "branch": "tag",
+        "repository": "https://gitlab.com/acme/app"
+      }
+    },
+    {
+      "options": {
+        "commit": "",
+        "branch": "",
+        "repository": ""
+      },
+      "git": {
+        "commit": "9FCEB02A1234567890ABCDEF1234567890ABCDEF",
+        "branch": "main",
+        "repository": "git@github.com:acme/app.git"
+      },
+      "env": {
+        "GITHUB_SHA": "ABCDABCDABCDABCDABCDABCDABCDABCDABCDABCDABCDABCDABCDABCDABCDABCD",
+        "GITHUB_HEAD_REF": "feature",
+        "GITHUB_SERVER_URL": "https://github.com",
+        "GITHUB_REPOSITORY": "acme/other"
+      },
+      "expect": {
+        "commit": "9fceb02a1234567890abcdef1234567890abcdef",
+        "branch": "main",
+        "repository": "https://github.com/acme/app"
+      }
+    },
+    {
+      "options": {},
+      "git": {
+        "branch": ""
+      },
+      "env": {
+        "GITHUB_HEAD_REF": "feature"
+      },
+      "expect": {
+        "branch": "feature"
+      }
+    },
+    {
+      "options": {},
+      "git": {},
+      "env": {
+        "GITHUB_SHA": "ABCDABCDABCDABCDABCDABCDABCDABCDABCDABCDABCDABCDABCDABCDABCDABCD",
+        "GITHUB_HEAD_REF": "feature",
+        "GITHUB_SERVER_URL": "https://github.com",
+        "GITHUB_REPOSITORY": "acme/app",
+        "CI_COMMIT_SHA": "9fceb02a1234567890abcdef1234567890abcdef",
+        "CI_MERGE_REQUEST_SOURCE_BRANCH_NAME": "merge",
+        "CI_COMMIT_BRANCH": "next",
+        "CI_PROJECT_URL": "https://gitlab.com/acme/app"
+      },
+      "expect": {
+        "commit": "abcdabcdabcdabcdabcdabcdabcdabcdabcdabcdabcdabcdabcdabcdabcdabcd",
+        "branch": "feature",
+        "repository": "https://github.com/acme/app"
+      }
+    },
+    {
+      "options": {},
+      "git": {},
+      "env": {
+        "CI_COMMIT_SHA": "9fceb02a1234567890abcdef1234567890abcdef",
+        "CI_MERGE_REQUEST_SOURCE_BRANCH_NAME": "merge",
+        "CI_COMMIT_BRANCH": "next",
+        "CI_PROJECT_URL": "https://gitlab.com/acme/app",
+        "GITHUB_SHA": "",
+        "GITHUB_HEAD_REF": ""
+      },
+      "expect": {
+        "commit": "9fceb02a1234567890abcdef1234567890abcdef",
+        "branch": "merge",
+        "repository": "https://gitlab.com/acme/app"
+      }
+    },
+    {
+      "options": {},
+      "git": {},
+      "env": {
+        "GITHUB_SHA": "abc"
+      },
+      "expect": {}
+    },
+    {
+      "options": {},
+      "git": {},
+      "env": {
+        "GITHUB_SHA": "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz"
+      },
+      "expect": {}
+    },
+    {
+      "options": {},
+      "git": {},
+      "env": {
+        "GITHUB_SHA": "bad",
+        "CI_COMMIT_SHA": "9fceb02a1234567890abcdef1234567890abcdef"
+      },
+      "expect": {}
+    },
+    {
+      "options": {},
+      "git": {
+        "repository": "../app"
+      },
+      "env": {
+        "GITHUB_SERVER_URL": "https://github.com",
+        "GITHUB_REPOSITORY": "acme/app"
+      },
+      "expect": {}
+    },
+    {
+      "options": {
+        "branch": "override"
+      },
+      "git": {
+        "commit": "bad",
+        "repository": "git@github.com:acme/app.git"
+      },
+      "env": {
+        "CI_COMMIT_SHA": "9fceb02a1234567890abcdef1234567890abcdef",
+        "CI_MERGE_REQUEST_SOURCE_BRANCH_NAME": "merge",
+        "CI_COMMIT_BRANCH": "next",
+        "CI_PROJECT_URL": "https://gitlab.com/acme/app"
+      },
+      "expect": {
+        "commit": "9fceb02a1234567890abcdef1234567890abcdef",
+        "branch": "override",
+        "repository": "https://github.com/acme/app"
+      }
+    },
+    {
+      "options": {},
+      "git": {},
+      "env": {},
+      "expect": {}
+    }
+  ],
+  "bodies": [
+    {
+      "values": {
+        "commit": "9fceb02a1234567890abcdef1234567890abcdef",
+        "branch": "main",
+        "repository": "https://github.com/acme/app",
+        "update_id": "update-1"
+      },
+      "body": {
+        "commit": "9fceb02a1234567890abcdef1234567890abcdef",
+        "branch": "main",
+        "repository": "https://github.com/acme/app",
+        "update_id": "update-1"
+      }
+    },
+    {
+      "values": {},
+      "body": {}
+    },
+    {
+      "values": {
+        "commit": "9fceb02a1234567890abcdef1234567890abcdef",
+        "branch": "main",
+        "repository": "https://github.com/acme/app",
+        "update_id": ""
+      },
+      "body": {
+        "commit": "9fceb02a1234567890abcdef1234567890abcdef",
+        "branch": "main",
+        "repository": "https://github.com/acme/app"
+      }
+    },
+    {
+      "values": {
+        "commit": "9fceb02a1234567890abcdef1234567890abcdef",
+        "branch": {
+          "repeat": "a",
+          "times": 501
+        },
+        "repository": "https://github.com/acme/app",
+        "update_id": "update-1"
+      },
+      "body": {
+        "commit": "9fceb02a1234567890abcdef1234567890abcdef",
+        "repository": "https://github.com/acme/app",
+        "update_id": "update-1"
+      }
+    },
+    {
+      "values": {
+        "commit": "9fceb02a1234567890abcdef1234567890abcdef",
+        "branch": "main",
+        "repository": "https://github.com/acme/app"
+      },
+      "body": {
+        "commit": "9fceb02a1234567890abcdef1234567890abcdef",
+        "branch": "main",
+        "repository": "https://github.com/acme/app"
+      }
+    },
+    {
+      "values": {
+        "extra": "ignored",
+        "commit": 123,
+        "branch": null
+      },
+      "body": {}
+    }
+  ],
+  "request": {
+    "method": "PUT",
+    "path": "/v1/releases/1.2.0%2B9fceb02",
+    "headers": {
+      "authorization": "Bearer <upload token>",
+      "content-type": "application/json"
+    },
+    "body": {
+      "commit": "9fceb02a1234567890abcdef1234567890abcdef",
+      "branch": "main",
+      "repository": "https://github.com/acme/app",
+      "update_id": "update-1"
+    }
+  }
+}
