@@ -33,7 +33,7 @@ function webName(version: string | null, commit: string | null) {
 function repository(remote: string) {
   const clean = remote.split(/[?#]/)[0].replace(/\/+$/, '').replace(/\.git$/, '')
   if (!clean.includes('://')) {
-    const scp = /^(?:[^@/:]+@)?([^@/:]+):(.+)$/.exec(clean)
+    const scp = /^(?:[^@/:]+@)([^@/:]+):(.+)$/.exec(clean)
     return scp ? 'https://' + scp[1] + '/' + scp[2] : null
   }
   const match = /^(https?|ssh|git):\/\/(?:[^/]*@)?([^/:]+)(:\d+)?(\/.*)?$/.exec(clean)

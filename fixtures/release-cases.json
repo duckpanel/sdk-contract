@@ -110,8 +110,16 @@
       "repository": "https://github.com/acme/app"
     },
     {
-      "remote": "github.com:acme/app.git///?x=1#y",
+      "remote": "git@github.com:acme/app.git///?x=1#y",
       "repository": "https://github.com/acme/app"
+    },
+    {
+      "remote": "github.com:acme/app.git",
+      "repository": null
+    },
+    {
+      "remote": "C:/work/app",
+      "repository": null
     },
     {
       "remote": "ssh://git@example.com:2222/acme/app.git",
