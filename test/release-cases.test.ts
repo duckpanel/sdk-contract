@@ -79,7 +79,7 @@ function body(values: Record<string, unknown>) {
 
 test('release cases are portable and populated', () => {
   expect(text).not.toMatch(/\/(Users|home)\//)
-  for (const key of ['paths', 'names', 'web_names', 'repositories', 'commit_variables',
+  for (const key of ['paths', 'names', 'web_names', 'repositories', 'addresses', 'commit_variables',
     'branch_variables', 'sources', 'bodies']) {
     expect(Array.isArray(cases[key]), key).toBe(true)
     expect(cases[key].length, key).toBeGreaterThan(0)
@@ -154,4 +154,13 @@ test('build steps specify remotes, upload addresses and debug builds', () => {
   expect(row(5)).toContain('or that has a query or a fragment, is one warning and nothing is sent.')
   expect(row(5)).toContain('C-END-1 binds SDKs, not build steps.')
   expect(row(3)).toContain('is never stamped, even when a release is given.')
+})
+
+function uploadBase(address: string) {
+  if (!/^https?:\/\/[^/]/i.test(address) || /[?#]/.test(address) || !URL.canParse(address)) return null
+  return address.replace(/\/+$/, '')
+}
+
+test('upload addresses', () => {
+  for (const item of cases.addresses) expect(uploadBase(item.address), item.address).toBe(item.base)
 })

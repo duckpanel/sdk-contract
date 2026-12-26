@@ -94,6 +94,10 @@
       "repository": "https://github.com/acme/app"
     },
     {
+      "remote": "deploy@example.com:acme/app.git",
+      "repository": "https://example.com/acme/app"
+    },
+    {
       "remote": "https://github.com/acme/app.git",
       "repository": "https://github.com/acme/app"
     },
@@ -160,6 +164,44 @@
     {
       "remote": "ftp://example.com/acme/app.git",
       "repository": null
+    }
+  ],
+  "addresses": [
+    {
+      "address": "https://ingest.example.com",
+      "base": "https://ingest.example.com"
+    },
+    {
+      "address": "https://ingest.example.com///",
+      "base": "https://ingest.example.com"
+    },
+    {
+      "address": "http://localhost:8080/duckpanel/",
+      "base": "http://localhost:8080/duckpanel"
+    },
+    {
+      "address": "https://example.com?x=1",
+      "base": null
+    },
+    {
+      "address": "https://example.com/#f",
+      "base": null
+    },
+    {
+      "address": "example.com",
+      "base": null
+    },
+    {
+      "address": "ftp://example.com",
+      "base": null
+    },
+    {
+      "address": "/v1",
+      "base": null
+    },
+    {
+      "address": "",
+      "base": null
     }
   ],
   "commit_variables": [
