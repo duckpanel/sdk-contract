@@ -7,7 +7,7 @@ test('scenarios cite existing rules and cover every non-native MUST', () => {
   const spec = readFileSync('SPEC.md', 'utf8')
   const rules = new Map([...spec.matchAll(/^\| (C-[A-Z]+-\d+) \| (MUST|SHOULD|MAY) \|/gm)]
     .map(([, id, level]) => [id, level] as const))
-  expect(rules.size).toBe(103)
+  expect(rules.size).toBe(108)
   const cited = new Set<string>()
   for (const scenario of scenarios) {
     expect(scenario.rules.length).toBeGreaterThan(0)
@@ -18,7 +18,19 @@ test('scenarios cite existing rules and cover every non-native MUST', () => {
   }
   const native = spec.match(/^Native-only tests cover ([^.]+)\./m)?.[1].split(', ') ?? []
   expect([...rules].filter(([id, level]) =>
-    level === 'MUST' && !id.startsWith('C-SRV-') && id !== 'C-GRP-4' && !cited.has(id) && !native.includes(id))).toEqual([])
+    level === 'MUST' && !id.startsWith('C-SRV-') && !id.startsWith('C-BUILD-') && id !== 'C-GRP-4' && !cited.has(id) && !native.includes(id))).toEqual([])
+})
+
+test('SPEC lists the five mandatory build steps before capabilities', () => {
+  const spec = readFileSync('SPEC.md', 'utf8')
+  const start = spec.search(/^## Build steps$/m)
+  expect(start).toBeGreaterThanOrEqual(0)
+  expect(start).toBeLessThan(spec.search(/^## Capabilities$/m))
+  const section = spec.slice(start).split('\n## ')[0]
+  expect(section).toContain('](fixtures/release-cases.json)')
+  const rows = [...section.matchAll(/^\| (C-[^|]+) \| ([^|]+) \|/gm)]
+  expect(rows.map(([, id, level]) => [id, level])).toEqual(
+    [1, 2, 3, 4, 5].map(n => ['C-BUILD-' + n, 'MUST']))
 })
 
 test('built CLI runs scenarios and returns failures', () => {
