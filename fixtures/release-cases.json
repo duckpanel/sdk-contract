@@ -367,6 +367,20 @@
     },
     {
       "values": {
+        "branch": {
+          "repeat": "a",
+          "times": 500
+        }
+      },
+      "body": {
+        "branch": {
+          "repeat": "a",
+          "times": 500
+        }
+      }
+    },
+    {
+      "values": {
         "commit": "9fceb02a1234567890abcdef1234567890abcdef",
         "branch": {
           "repeat": "a",

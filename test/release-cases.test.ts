@@ -2,7 +2,12 @@ import { readFileSync } from 'node:fs'
 import { expect, test } from 'vitest'
 
 const text = readFileSync('fixtures/release-cases.json', 'utf8')
-const cases = JSON.parse(text)
+const cases = JSON.parse(text, (_, value) => {
+  if (typeof value?.repeat === 'string' && typeof value.times === 'number') {
+    return value.repeat.repeat(value.times)
+  }
+  return value
+})
 const prefix = '/v1/releases/'
 
 function path(release: string) {
@@ -39,6 +44,10 @@ function repository(remote: string) {
     : scheme + '://' + host + port + pathname
 }
 
+function checkRepository(url?: string | null) {
+  if (url != null) expect(url).not.toMatch(/@|\.git$/)
+}
+
 function validCommit(value?: string) {
   if (value && /^(?:[\da-f]{40}|[\da-f]{64})$/i.test(value)) return value.toLowerCase()
 }
@@ -62,11 +71,7 @@ function sources(options: Values, git: Values, env: Record<string, string>) {
 function body(values: Record<string, unknown>) {
   const result: Record<string, string> = {}
   for (const key of ['commit', 'repository', 'branch', 'update_id']) {
-    let value = values[key]
-    if (value && typeof value === 'object' && 'repeat' in value && 'times' in value &&
-        typeof value.repeat === 'string' && typeof value.times === 'number') {
-      value = value.repeat.repeat(value.times)
-    }
+    const value = values[key]
     if (typeof value === 'string' && value && [...value].length <= 500) result[key] = value
   }
   return result
@@ -82,6 +87,15 @@ test('release cases are portable and populated', () => {
   for (const key of [...cases.commit_variables, ...cases.branch_variables]) {
     expect(key).toMatch(/^[A-Z][A-Z0-9_]+$/)
   }
+})
+
+test('release variable order agrees with C-BUILD-4', () => {
+  const row = readFileSync('SPEC.md', 'utf8').split('\n').find(line => line.startsWith('| C-BUILD-4 |'))
+  const sections = row?.match(/Commit:(.*?)Branch:(.*?)Repository:/)
+  if (!sections) throw new Error('Missing C-BUILD-4 variable lists')
+  const names = (section: string) => [...section.matchAll(/`([A-Z0-9_]+)`/g)].map(match => match[1])
+  expect(names(sections[1])).toEqual(cases.commit_variables)
+  expect(names(sections[2])).toEqual(cases.branch_variables)
 })
 
 test('release paths round trip', () => {
@@ -100,10 +114,6 @@ test('registration counts code points', () => {
 test('web release names', () => {
   for (const item of cases.web_names) expect(webName(item.version, item.commit)).toBe(item.release)
 })
-
-function checkRepository(url?: string | null) {
-  if (url != null) expect(url).not.toMatch(/@|\.git$/)
-}
 
 test('browser addresses for remotes', () => {
   for (const item of cases.repositories) {
@@ -127,11 +137,11 @@ test('registration bodies', () => {
 })
 
 test('example registration request', () => {
-  const { path, body } = cases.request
-  expect(cases.paths).toContainEqual(expect.objectContaining({ path }))
-  expect(cases.bodies).toContainEqual(expect.objectContaining({ body }))
-  expect(cases.request).toEqual({
-    method: 'PUT', path, body,
+  const request = cases.request
+  expect(cases.paths).toContainEqual(expect.objectContaining({ path: request.path }))
+  expect(cases.bodies).toContainEqual(expect.objectContaining({ body: request.body }))
+  expect(request).toEqual({
+    method: 'PUT', path: request.path, body: request.body,
     headers: { authorization: 'Bearer <upload token>', 'content-type': 'application/json' },
   })
 })
