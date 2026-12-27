@@ -76,6 +76,19 @@ const limits = check('C-GRP-2', 'group limits', async ({ init, send, warnings, t
   assert.deepEqual(events[0].props.$groups, groups)
 }, 'groups')
 
+const whileOut = check('C-GRP-3', 'groups while opted out', async ({ init, send, track, flush }) => {
+  await init()
+  await send('group', { type: 'company', group_id: 'acme' })
+  await send('opt_out')
+  await send('group', { type: 'company', group_id: 'other', props: { plan: 'x' } })
+  await send('group', { type: 'team', group_id: 't1' })
+  await send('opt_in')
+  await track('back')
+  const events = await flush()
+  assert.deepEqual(events.map(e => e.event), ['back'])
+  assert.deepEqual(events[0].props.$groups, company)
+}, 'groups')
+
 const perCall = check('C-GRP-4', 'per-call groups', async ({ init, track, send, flush, warnings }) => {
   await init()
   await track('with', {}, { groups: company })
@@ -97,6 +110,7 @@ export const groups: Scenario[] = [
   { ...remembered, rules: [...remembered.rules, 'C-GRP-3'], minContract: '1.3' },
   { ...everyEvent, minContract: '1.3' },
   { ...limits, minContract: '1.3' },
+  { ...whileOut, minContract: '1.3' },
   { ...perCall, rules: [...perCall.rules, 'C-GRP-2'], profiles: ['server'], minContract: '1.3' },
   { ...shared('C-WIRE-4', 'group set refused', async ({ init, track, warnings, flush }) => {
     await init()

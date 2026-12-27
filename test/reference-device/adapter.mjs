@@ -453,7 +453,7 @@ function command(call) {
       return flush()
     case 'flush': return flush()
   }
-  if (optedOut) return
+  if (optedOut && !(cmd === 'group' && process.argv.includes('--groups-while-out'))) return
   if (props) dropReserved(props, warn)
   switch (cmd) {
     case 'click': return click(call)
@@ -463,7 +463,7 @@ function command(call) {
       if (call.group_id === null) delete next[call.type]
       if (Object.keys(next).length > 5) return warn('too many groups')
       saveGroups(next)
-      if (props && call.group_id !== null) ordinary('$group_set', groupFields(call))
+      if (!optedOut && props && call.group_id !== null) ordinary('$group_set', groupFields(call))
       return
     }
     case 'register':
