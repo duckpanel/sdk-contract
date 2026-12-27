@@ -97,6 +97,18 @@ test('previous run accounts are required on recovered reports', async () => {
   expect(lines).toEqual(['SKIP C-GRP-3 missing capability previous_run'])
 }, 150_000)
 
+test('per-call group edges detects invalid groups on server events', async () => {
+  const selected = scenarios.filter(s => s.id === 'per-call group edges')
+  const server = 'node test/reference-server/adapter.mjs'
+  const lines: string[] = []
+  expect(await run(server, selected, line => lines.push(line))).toBe(0)
+  expect(lines).toEqual(['PASS C-GRP-4', 'PASS C-GRP-2'])
+  const failures: string[] = []
+  const result = await run(server + ' --groups-keep-invalid', selected, line => failures.push(line))
+  expect(failures[0]).toMatch(/^FAIL C-GRP-4 /)
+  expect(result).toBe(1)
+})
+
 test.each([
   ['groups on every event', ['PASS C-GRP-1']],
   ['group id length', ['PASS C-GRP-2']],
@@ -152,6 +164,7 @@ test.each([
   ['group limits', 'device', 'groups', 'C-GRP-2'],
   ['group id length', 'device', 'groups', 'C-GRP-2'],
   ['per-call groups', 'server', 'groups', 'C-GRP-4', 'C-GRP-2'],
+  ['per-call group edges', 'server', 'groups', 'C-GRP-4', 'C-GRP-2'],
   ['web source', 'device', 'web_source', 'C-PLAT-15'],
   ['same-host referrer', 'device', 'web_source', 'C-PLAT-15'],
   ['rage click', 'device', 'rage_click', 'C-FRU-1', 'C-FRU-2'],

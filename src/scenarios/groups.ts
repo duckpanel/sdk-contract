@@ -139,6 +139,31 @@ const perCall = check('C-GRP-4', 'per-call groups', async ({ init, track, send, 
   assert.ok(!('$groups' in events[3].props))
 }, 'groups')
 
+const perCallEdges = check('C-GRP-4', 'per-call group edges', async ({ init, track, send, flush, warnings }) => {
+  await init()
+  const distinct_id = 'user-2'
+  let before = warnings.length
+  await send('group', { distinct_id, type: 'company', group_id: 'acme' })
+  assert.equal(warnings.length, before)
+  await send('group', { ...account, distinct_id, type: 'Company' })
+  assert.ok(warnings.length > before)
+  before = warnings.length
+  await track('six', {}, { groups: { a: '1', b: '2', c: '3', d: '4', e: '5', f: '6' } })
+  assert.ok(warnings.length > before)
+  before = warnings.length
+  await track('long', {}, { groups: { company: '😀'.repeat(256) } })
+  assert.ok(warnings.length > before)
+  const wide = { company: '😀'.repeat(255) }
+  before = warnings.length
+  await track('wide', {}, { groups: wide })
+  assert.equal(warnings.length, before)
+  const events = await flush(3)
+  assert.deepEqual(events.map(e => e.event), ['six', 'long', 'wide'])
+  assert.ok(!('$groups' in events[0].props))
+  assert.ok(!('$groups' in events[1].props))
+  assert.deepEqual(events[2].props.$groups, wide)
+}, 'groups')
+
 export const groups: Scenario[] = [
   { ...remembered, rules: [...remembered.rules, 'C-GRP-3'], minContract: '1.3' },
   { ...everyEvent, minContract: '1.3' },
@@ -147,6 +172,7 @@ export const groups: Scenario[] = [
   { ...whileOut, minContract: '1.3' },
   ...previousAccounts.map(s => ({ ...s, minContract: '1.3' as const })),
   { ...perCall, rules: [...perCall.rules, 'C-GRP-2'], profiles: ['server'], minContract: '1.3' },
+  { ...perCallEdges, rules: [...perCallEdges.rules, 'C-GRP-2'], profiles: ['server'], minContract: '1.3' },
   { ...shared('C-WIRE-4', 'group set refused', async ({ init, track, warnings, flush }) => {
     await init()
     const before = warnings.length

@@ -220,7 +220,10 @@ function record(call) {
     const groups = k11 ? undefined : call.options?.groups
     if (groups !== undefined) {
       if (validGroups(groups)) props.$groups = groups
-      else warn('invalid groups')
+      else {
+        warn('invalid groups')
+        if (process.argv.includes('--groups-keep-invalid')) props.$groups = groups
+      }
     }
     if (typeof event !== 'string' || !event || [...event].length > 255 || refused.has(event) ||
         Object.keys(props).length > 255 || Object.values(props).some(v => bytes(v) > 8192 || !validDepth(v)))
