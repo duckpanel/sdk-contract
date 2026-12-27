@@ -39,6 +39,23 @@ const remembered = check('C-GRP-1', 'groups', async ({ init, track, send, flush,
   assert.ok(!('$groups' in reset[5].props))
 }, 'groups')
 
+const everyEvent = check('C-GRP-1', 'groups on every event', async ({ init, send, track, clock, flush }) => {
+  await init()
+  await send('group', { type: 'company', group_id: 'acme' })
+  await send('identify', { user_id: 'user' })
+  await send('set', { props: { plan: 'pro' } })
+  await track('purchase')
+  await send('time', { name: 'checkout' })
+  await clock(100)
+  await send('time_end', { name: 'checkout' })
+  const events = await flush(4)
+  for (const name of ['$identify', '$set', 'purchase'])
+    assert.deepEqual(events.find(e => e.event === name)?.props.$groups, company)
+  const timing = events.find(e => e.event === '$timing')
+  assert.ok(timing)
+  assert.ok(!('$groups' in timing.props))
+}, 'groups')
+
 const limits = check('C-GRP-2', 'group limits', async ({ init, send, warnings, track, flush }) => {
   await init()
   async function reject(invalid: Record<string, unknown>) {
@@ -78,6 +95,7 @@ const perCall = check('C-GRP-4', 'per-call groups', async ({ init, track, send, 
 
 export const groups: Scenario[] = [
   { ...remembered, rules: [...remembered.rules, 'C-GRP-3'], minContract: '1.3' },
+  { ...everyEvent, minContract: '1.3' },
   { ...limits, minContract: '1.3' },
   { ...perCall, rules: [...perCall.rules, 'C-GRP-2'], profiles: ['server'], minContract: '1.3' },
   { ...shared('C-WIRE-4', 'group set refused', async ({ init, track, warnings, flush }) => {

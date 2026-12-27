@@ -83,7 +83,15 @@ test('previous-run scenarios fail the new run\'s values or time and skip without
   expect(lines).toEqual(['SKIP C-ERR-6 missing capability previous_run'])
 }, 150_000)
 
+test('groups on every event passes on the reference device', async () => {
+  const selected = scenarios.filter(s => s.id === 'groups on every event')
+  const lines: string[] = []
+  expect(await run('node test/reference-device/adapter.mjs', selected, line => lines.push(line))).toBe(0)
+  expect(lines).toEqual(['PASS C-GRP-1'])
+})
+
 test.each([
+  ['groups on every event', 'groups', '--groups-on-timing', 'C-GRP-1'],
   ['groups', 'groups', '--groups-forget-on-restart', 'C-GRP-1'],
   ['session mark', 'session_start', '--mark-every-event', 'C-ID-5'],
   ['release on events', 'release_on_events', '--production-environment', 'C-AUTO-4'],
@@ -93,7 +101,7 @@ test.each([
   expect(selected[0].minContract).toBe('1.3')
   const lines: string[] = []
   expect(await run('node test/reference-device/adapter.mjs ' + flag, selected, line => lines.push(line))).toBe(1)
-  expect(lines[0]).toContain('FAIL ' + rule + ' ')
+  expect(lines[0].startsWith('FAIL ' + rule + ' ')).toBe(true)
 })
 
 test.each([
@@ -116,6 +124,7 @@ test.each([
   ['release on performance events', 'device', 'release_on_events', 'C-AUTO-4'],
   ['screen on events', 'device', 'screen_on_events', 'C-PERF-7'],
   ['groups', 'device', 'groups', 'C-GRP-1', 'C-GRP-3'],
+  ['groups on every event', 'device', 'groups', 'C-GRP-1'],
   ['group limits', 'device', 'groups', 'C-GRP-2'],
   ['per-call groups', 'server', 'groups', 'C-GRP-4', 'C-GRP-2'],
   ['web source', 'device', 'web_source', 'C-PLAT-15'],

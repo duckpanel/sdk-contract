@@ -598,7 +598,8 @@ function command(call) {
       const duration = clock - timers.get(name)
       timers.delete(name)
       if (duration > 86400000) return warn('timer expired')
-      return record('$timing', { ...props, $name: name, $duration_ms: duration })
+      const extra = process.argv.includes('--groups-on-timing') ? groupProps() : {}
+      return record('$timing', { ...props, ...extra, $name: name, $duration_ms: duration })
     }
     default: throw Error('unsupported command')
   }
