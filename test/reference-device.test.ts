@@ -99,6 +99,7 @@ test('previous run accounts are required on recovered reports', async () => {
 
 test.each([
   ['groups on every event', ['PASS C-GRP-1']],
+  ['group id length', ['PASS C-GRP-2']],
   ['groups while opted out', ['PASS C-GRP-3']],
 ])('%s passes on the reference device', async (id, expected) => {
   const selected = scenarios.filter(s => s.id === id)
@@ -109,6 +110,7 @@ test.each([
 
 test.each([
   ['groups on every event', 'groups', '--groups-on-timing', 'C-GRP-1'],
+  ['group id length', 'groups', '--groups-utf16-length', 'C-GRP-2'],
   ['groups while opted out', 'groups', '--groups-while-out', 'C-GRP-3'],
   ['groups', 'groups', '--groups-forget-on-restart', 'C-GRP-1'],
   ['session mark', 'session_start', '--mark-every-event', 'C-ID-5'],
@@ -148,6 +150,7 @@ test.each([
   ['previous run accounts after hang', 'device', 'groups', 'C-GRP-3'],
   ['previous run accounts after exit', 'device', 'groups', 'C-GRP-3'],
   ['group limits', 'device', 'groups', 'C-GRP-2'],
+  ['group id length', 'device', 'groups', 'C-GRP-2'],
   ['per-call groups', 'server', 'groups', 'C-GRP-4', 'C-GRP-2'],
   ['web source', 'device', 'web_source', 'C-PLAT-15'],
   ['same-host referrer', 'device', 'web_source', 'C-PLAT-15'],

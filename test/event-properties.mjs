@@ -36,7 +36,8 @@ function validType(type) {
 }
 
 function validId(id) {
-  return typeof id === 'string' && id.length > 0 && [...id].length <= 255
+  return typeof id === 'string' && id.length > 0 &&
+    (process.argv.includes('--groups-utf16-length') ? id.length : [...id].length) <= 255
 }
 
 export function validGroups(groups) {
