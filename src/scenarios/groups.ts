@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict'
+import { setTimeout as delay } from 'node:timers/promises'
+import { deaths } from './errors.js'
 import type { Scenario } from '../runner.js'
 import { check, shared } from './helpers.js'
 
@@ -89,6 +91,23 @@ const whileOut = check('C-GRP-3', 'groups while opted out', async ({ init, send,
   assert.deepEqual(events[0].props.$groups, company)
 }, 'groups')
 
+const previousAccounts = deaths.map(([name, need, death]) =>
+  check('C-GRP-3', 'previous run accounts after ' + name, async c => {
+    const { init, send, track, flush, events, wait } = c
+    await init()
+    await send('group', { type: 'company', group_id: 'acme' })
+    await track('before')
+    await flush()
+    await death(c)
+    await delay(1500)
+    await init()
+    await track('after')
+    await send('flush')
+    const recovered = () => events().find(e => e.event === '$error' && e.props.$fatal === true)
+    await wait(() => !!recovered())
+    assert.deepEqual(recovered()!.props.$groups, company, "report lacks the earlier run's accounts")
+  }, 'groups', 'previous_run', need))
+
 const perCall = check('C-GRP-4', 'per-call groups', async ({ init, track, send, flush, warnings }) => {
   await init()
   await track('with', {}, { groups: company })
@@ -111,6 +130,7 @@ export const groups: Scenario[] = [
   { ...everyEvent, minContract: '1.3' },
   { ...limits, minContract: '1.3' },
   { ...whileOut, minContract: '1.3' },
+  ...previousAccounts.map(s => ({ ...s, minContract: '1.3' as const })),
   { ...perCall, rules: [...perCall.rules, 'C-GRP-2'], profiles: ['server'], minContract: '1.3' },
   { ...shared('C-WIRE-4', 'group set refused', async ({ init, track, warnings, flush }) => {
     await init()

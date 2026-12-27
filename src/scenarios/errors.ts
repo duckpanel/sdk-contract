@@ -43,6 +43,18 @@ function previousRun(after: string, need: string, death: (c: Client) => Promise<
   }, 'previous_run', need)
 }
 
+export const deaths: [string, string, (c: Client) => Promise<unknown>][] = [
+  ['crash', 'native_frames', ({ crash }) => crash()],
+  ['hang', 'hang_errors', async ({ send, adapter }) => {
+    await send('perf_hang', { duration_ms: 2500, recovers: false })
+    await adapter.kill()
+  }],
+  ['exit', 'exit_reasons', async ({ send, adapter }) => {
+    await send('last_exit', { reason: 'exit' })
+    await adapter.restart()
+  }],
+]
+
 const additions = [
   { ...shared('C-NAT-1', 'frame kinds', async ({ init, capture, flush, requests }) => {
     await init()
@@ -94,15 +106,7 @@ const additions = [
     const used = new Set($frames.filter(f => f.kind === 'native' || f.kind === 'dotnet').map(f => f.module))
     assert.equal(used.size, $modules.length)
   }, 'native_frames'), rules: ['C-NAT-2', 'C-NAT-4'] },
-  previousRun('crash', 'native_frames', ({ crash }) => crash()),
-  previousRun('hang', 'hang_errors', async ({ send, adapter }) => {
-    await send('perf_hang', { duration_ms: 2500, recovers: false })
-    await adapter.kill()
-  }),
-  previousRun('exit', 'exit_reasons', async ({ send, adapter }) => {
-    await send('last_exit', { reason: 'exit' })
-    await adapter.restart()
-  }),
+  ...deaths.map(args => previousRun(...args)),
 ]
 
 export const errors = [

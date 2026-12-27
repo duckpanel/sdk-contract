@@ -562,7 +562,7 @@ function command(call) {
     }
     case 'crash':
       record('$error', {
-        $error_type: 'SIGABRT', $error_message: 'Aborted', $handled: false, $fatal: true,
+        ...groupProps(), $error_type: 'SIGABRT', $error_message: 'Aborted', $handled: false, $fatal: true,
         $mechanism: 'signal', $screen_name: screen, $trail: trail.slice(),
         $environment: options.environment ?? 'production', $release: options.release, $app_version: options.app_version,
         $frames: ['0x100010', '0x100020'].map(addr => ({ kind: 'native', addr, module: 0 })),

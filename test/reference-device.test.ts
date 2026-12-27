@@ -83,6 +83,20 @@ test('previous-run scenarios fail the new run\'s values or time and skip without
   expect(lines).toEqual(['SKIP C-ERR-6 missing capability previous_run'])
 }, 150_000)
 
+test('previous run accounts are required on recovered reports', async () => {
+  const previous = scenarios.filter(s => s.id.startsWith('previous run accounts after '))
+  const lines: string[] = []
+  const adapter = 'node test/reference-device/adapter.mjs'
+  expect(await run(adapter, previous, line => lines.push(line))).toBe(0)
+  expect(lines).toEqual(['PASS C-GRP-3'])
+  lines.length = 0
+  expect(await run(adapter + ' --recover-unsaved', [previous[0]], line => lines.push(line))).toBe(1)
+  expect(lines).toEqual([expect.stringMatching(/^FAIL C-GRP-3 /)])
+  lines.length = 0
+  expect(await run(adapter + ' --no-previous-run', [previous[0]], line => lines.push(line))).toBe(0)
+  expect(lines).toEqual(['SKIP C-GRP-3 missing capability previous_run'])
+}, 150_000)
+
 test.each([
   ['groups on every event', ['PASS C-GRP-1']],
   ['groups while opted out', ['PASS C-GRP-3']],
@@ -130,6 +144,9 @@ test.each([
   ['groups', 'device', 'groups', 'C-GRP-1', 'C-GRP-3'],
   ['groups on every event', 'device', 'groups', 'C-GRP-1'],
   ['groups while opted out', 'device', 'groups', 'C-GRP-3'],
+  ['previous run accounts after crash', 'device', 'groups', 'C-GRP-3'],
+  ['previous run accounts after hang', 'device', 'groups', 'C-GRP-3'],
+  ['previous run accounts after exit', 'device', 'groups', 'C-GRP-3'],
   ['group limits', 'device', 'groups', 'C-GRP-2'],
   ['per-call groups', 'server', 'groups', 'C-GRP-4', 'C-GRP-2'],
   ['web source', 'device', 'web_source', 'C-PLAT-15'],
