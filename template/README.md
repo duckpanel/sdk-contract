@@ -1,5 +1,7 @@
 # Duckpanel <platform> SDK
 
+The official <platform> SDK for [duckpanel](https://duckpanel.io), simple and affordable product analytics.
+
 ## Install
 
 <!-- List supported versions and the install command. -->
